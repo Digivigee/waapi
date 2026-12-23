@@ -57,6 +57,7 @@ import { CustomFieldsManager } from '@/components/contacts/custom-fields-manager
 import { useCan } from '@/hooks/use-can';
 import { GatedButton } from '@/components/ui/gated-button';
 import { useTranslations } from 'next-intl';
+import { LeadTempBadge } from '@/components/inbox/lead-temp-badge';
 import {
   contactSearchFilter,
   contactSearchPattern,
@@ -79,6 +80,7 @@ export default function ContactsPage() {
   const [contacts, setContacts] = useState<ContactWithTags[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [leadTempFilter, setLeadTempFilter] = useState<'all' | 'hot' | 'warm' | 'cold'>('all');
   const [page, setPage] = useState(0);
   const [totalCount, setTotalCount] = useState(0);
   // Tag filter — contacts shown must have ANY of these tags (OR).
@@ -170,6 +172,9 @@ export default function ContactsPage() {
 
       const searchFilter = contactSearchFilter(term, { includeEmail: true });
       if (searchFilter) query = query.or(searchFilter);
+      if (leadTempFilter !== 'all') {
+        query = query.eq('lead_temperature', leadTempFilter);
+      }
 
       const { data, count: exactCount, error } = await query;
       if (seq !== fetchSeq.current) return; // superseded by a newer fetch
@@ -224,9 +229,14 @@ export default function ContactsPage() {
         .filter(Boolean),
     }));
 
-    setContacts(enriched);
+    const filteredEnriched =
+      leadTempFilter === 'all'
+        ? enriched
+        : enriched.filter((c) => c.lead_temperature === leadTempFilter);
+
+    setContacts(filteredEnriched);
     setLoading(false);
-  }, [supabase, page, search, selectedTagIds, tagsMap, t]);
+  }, [supabase, page, search, selectedTagIds, tagsMap, leadTempFilter, t]);
 
   // Load-once-on-mount-ish data fetches. Each setter inside runs
   // inside an async promise completion (Supabase await), not
@@ -418,6 +428,21 @@ export default function ContactsPage() {
               className="pl-8 bg-card border-border text-foreground placeholder:text-muted-foreground"
             />
           </div>
+
+          <select
+            aria-label="Filter contacts by lead temperature"
+            value={leadTempFilter}
+            onChange={(e) => {
+              setLeadTempFilter(e.target.value as 'all' | 'hot' | 'warm' | 'cold');
+              setPage(0);
+            }}
+            className="h-9 rounded-md border border-border bg-card px-2.5 text-sm text-foreground outline-none focus:border-primary/50 shrink-0"
+          >
+            <option value="all">All Leads</option>
+            <option value="hot">Hot</option>
+            <option value="warm">Warm</option>
+            <option value="cold">Cold</option>
+          </select>
 
           <Popover>
             <PopoverTrigger
@@ -620,7 +645,13 @@ export default function ContactsPage() {
                     />
                   </TableCell>
                   <TableCell className="text-foreground font-medium">
-                    {contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span>{contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}</span>
+                      <LeadTempBadge
+                        temperature={contact.lead_temperature}
+                        score={contact.lead_score}
+                      />
+                    </div>
                   </TableCell>
                   <TableCell className="text-muted-foreground font-mono text-xs">
                     {contact.phone}

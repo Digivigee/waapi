@@ -8,9 +8,11 @@ import {
   normalizeConversations,
 } from "@/lib/inbox/conversations";
 import { applyInboxFilter, type InboxFilter } from "@/lib/inbox/inbox-filters";
+import { computeSlaState, isSlaOverdue } from "@/lib/inbox/productivity";
+import { LeadTempBadge } from "./lead-temp-badge";
 import { cn } from "@/lib/utils";
-import type { Conversation, ConversationStatus, Tag } from "@/types";
-import { Search, ChevronDown, X } from "lucide-react";
+import type { Conversation, ConversationStatus, Tag, WhatsAppConfigSummary } from "@/types";
+import { Search, ChevronDown, X, Phone, Clock, AlertTriangle, Star } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
@@ -61,6 +63,7 @@ export function ConversationList({
     { label: t("filterWaiting"), value: "waiting" },
     { label: t("filterUnassigned"), value: "unassigned" },
     { label: t("filterExpiring"), value: "expiring" },
+    { label: "SLA Overdue", value: "sla_overdue" },
     { label: t("filterOpen"), value: "open" },
     { label: t("filterPending"), value: "pending" },
     { label: t("filterClosed"), value: "closed" },
@@ -81,19 +84,12 @@ export function ConversationList({
   const [tags, setTags] = useState<Tag[]>([]);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [selectedCompany, setSelectedCompany] = useState<string | null>(null);
+  const [whatsappConfigs, setWhatsappConfigs] = useState<WhatsAppConfigSummary[]>([]);
+  const [selectedConfigId, setSelectedConfigId] = useState<string | null>(null);
+  const [numberSearch, setNumberSearch] = useState("");
+  const [leadTempFilter, setLeadTempFilter] = useState<"all" | "hot" | "warm" | "cold">("all");
+  const [channelFilter, setChannelFilter] = useState<"all" | "whatsapp" | "instagram" | "messenger">("all");
 
-  // Keep the latest callback in a ref so the fetch effect below can
-  // have a stable, empty-dep identity. Previously the fetch useCallback
-  // depended on `onConversationsLoaded`, which depends on the parent's
-  // `deepLinkConvId` — so every URL change (including one the parent
-  // triggered via router.replace after a click) caused a fresh
-  // conversations fetch. That extra refetch was the trigger for the
-  // deep-link auto-select running a second time and wiping the active
-  // thread's messages.
-  // Mutation lives in an effect (not render) per React 19's refs rule;
-  // the fetch runs once on mount so it's fine to read the slightly
-  // older value — the very next render updates the ref for any
-  // subsequent async completion.
   const onConversationsLoadedRef = useRef(onConversationsLoaded);
   useEffect(() => {
     onConversationsLoadedRef.current = onConversationsLoaded;
@@ -112,7 +108,6 @@ export function ConversationList({
       if (cancelled) return;
 
       if (error) {
-        // Supabase errors have non-enumerable properties — log fields explicitly
         console.error("Failed to fetch conversations:", {
           message: error.message,
           details: error.details,
@@ -130,13 +125,8 @@ export function ConversationList({
     return () => {
       cancelled = true;
     };
-    // `resyncToken` is included so the parent can force a refetch when
-    // the realtime channel reconnects or the tab regains focus — catches
-    // up on any events sent while the WS was disconnected or throttled.
   }, [resyncToken]);
 
-  // Tag definitions for the filter picker — loaded once so labels/colours
-  // stay stable regardless of which conversations happen to be loaded.
   useEffect(() => {
     const supabase = createClient();
     let cancelled = false;
@@ -149,9 +139,24 @@ export function ConversationList({
     };
   }, []);
 
-  // Company options are derived from the loaded conversations — there's no
-  // separate companies table, and only companies with a live conversation
-  // are worth offering as an inbox filter.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/whatsapp/config?limit=200", { cache: "no-store" });
+        const data = await res.json();
+        if (!cancelled && Array.isArray(data?.configs)) {
+          setWhatsappConfigs(data.configs as WhatsAppConfigSummary[]);
+        }
+      } catch {
+        // Non-fatal: filter falls back to conversation-embedded configs
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [resyncToken]);
+
   const companies = useMemo(() => {
     const set = new Set<string>();
     for (const c of conversations) {
@@ -167,10 +172,37 @@ export function ConversationList({
     return m;
   }, [tags]);
 
+  const filteredNumberOptions = useMemo(() => {
+    const q = numberSearch.trim().toLowerCase();
+    if (!q) return whatsappConfigs;
+    return whatsappConfigs.filter((cfg) =>
+      [cfg.label, cfg.display_phone_number ?? "", cfg.phone_number_id]
+        .join(" ")
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [whatsappConfigs, numberSearch]);
+
+  const selectedConfig = useMemo(
+    () => whatsappConfigs.find((c) => c.id === selectedConfigId) ?? null,
+    [whatsappConfigs, selectedConfigId]
+  );
+
   const filtered = useMemo(() => {
     let result = applyInboxFilter(conversations, filter, now);
 
-    // Contact-based filters (tags via OR logic, exact company match).
+    if (selectedConfigId !== null) {
+      result = result.filter((c) => c.whatsapp_config_id === selectedConfigId);
+    }
+
+    if (leadTempFilter !== "all") {
+      result = result.filter((c) => c.lead_temperature === leadTempFilter);
+    }
+
+    if (channelFilter !== "all") {
+      result = result.filter((c) => (c.channel ?? "whatsapp") === channelFilter);
+    }
+
     if (selectedTagIds.length > 0 || selectedCompany !== null) {
       result = result.filter((c) =>
         matchesContactFilters(c, {
@@ -191,7 +223,7 @@ export function ConversationList({
     }
 
     return result;
-  }, [conversations, filter, now, search, selectedTagIds, selectedCompany]);
+  }, [conversations, filter, now, search, selectedTagIds, selectedCompany, selectedConfigId, leadTempFilter, channelFilter]);
 
   const toggleTag = useCallback((id: string) => {
     setSelectedTagIds((prev) =>
@@ -202,9 +234,11 @@ export function ConversationList({
   const clearContactFilters = useCallback(() => {
     setSelectedTagIds([]);
     setSelectedCompany(null);
+    setSelectedConfigId(null);
   }, []);
 
-  const hasContactFilters = selectedTagIds.length > 0 || selectedCompany !== null;
+  const hasContactFilters =
+    selectedTagIds.length > 0 || selectedCompany !== null || selectedConfigId !== null;
 
   const handleSearchChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -221,6 +255,10 @@ export function ConversationList({
   );
 
   const activeFilter = FILTER_OPTIONS.find((o) => o.value === filter);
+  const overdueCount = useMemo(
+    () => conversations.filter((c) => isSlaOverdue(c, now)).length,
+    [conversations, now],
+  );
 
   return (
     // w-full on mobile so the list occupies the whole viewport when it's
@@ -265,6 +303,57 @@ export function ConversationList({
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
+
+          <button
+            type="button"
+            onClick={() =>
+              setFilter((prev) => (prev === "sla_overdue" ? "all" : "sla_overdue"))
+            }
+            className={cn(
+              "inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[10px] font-medium transition-colors",
+              filter === "sla_overdue"
+                ? "border-red-500/50 bg-red-500/15 text-red-400"
+                : overdueCount > 0
+                  ? "border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/15"
+                  : "border-border bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            <AlertTriangle className="h-2.5 w-2.5" />
+            SLA Overdue
+            {overdueCount > 0 && (
+              <span className="ml-0.5 rounded-full bg-red-500/20 px-1 text-[9px] font-bold">
+                {overdueCount}
+              </span>
+            )}
+          </button>
+
+          <select
+            aria-label="Lead temperature filter"
+            value={leadTempFilter}
+            onChange={(e) =>
+              setLeadTempFilter(e.target.value as "all" | "hot" | "warm" | "cold")
+            }
+            className="h-6 rounded-full border border-border bg-muted/40 px-2 text-[10px] font-medium text-foreground outline-none hover:bg-muted focus:border-primary/50"
+          >
+            <option value="all">Lead: All</option>
+            <option value="hot">Hot</option>
+            <option value="warm">Warm</option>
+            <option value="cold">Cold</option>
+          </select>
+
+          <select
+            aria-label="Channel filter"
+            value={channelFilter}
+            onChange={(e) =>
+              setChannelFilter(e.target.value as "all" | "whatsapp" | "instagram" | "messenger")
+            }
+            className="h-6 rounded-full border border-border bg-muted/40 px-2 text-[10px] font-medium text-foreground outline-none hover:bg-muted focus:border-primary/50"
+          >
+            <option value="all">All Channels</option>
+            <option value="whatsapp">WhatsApp</option>
+            <option value="instagram">Instagram</option>
+            <option value="messenger">Messenger</option>
+          </select>
 
           {tags.length > 0 && (
             <DropdownMenu>
@@ -353,10 +442,90 @@ export function ConversationList({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
+          {whatsappConfigs.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className={cn(
+                  "inline-flex max-w-44 items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted",
+                  selectedConfigId
+                    ? "text-primary"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Phone className="h-3 w-3 shrink-0" />
+                <span className="truncate">
+                  {selectedConfig?.label ?? "All Numbers"}
+                </span>
+                <ChevronDown className="h-3 w-3 shrink-0" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className="w-64 border-border bg-popover p-1"
+              >
+                <div className="p-1 pb-1.5 border-b border-border/60">
+                  <div className="relative">
+                    <Search className="absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={numberSearch}
+                      onChange={(e) => setNumberSearch(e.target.value)}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      placeholder="Filter numbers..."
+                      className="h-7 pl-7 text-xs bg-muted border-border"
+                    />
+                  </div>
+                </div>
+                <div className="max-h-56 overflow-y-auto pt-1">
+                  <DropdownMenuItem
+                    onClick={() => setSelectedConfigId(null)}
+                    className={cn(
+                      "text-xs",
+                      selectedConfigId === null
+                        ? "text-primary font-medium"
+                        : "text-popover-foreground"
+                    )}
+                  >
+                    All Numbers
+                  </DropdownMenuItem>
+                  {filteredNumberOptions.map((cfg) => (
+                    <DropdownMenuItem
+                      key={cfg.id}
+                      onClick={() => setSelectedConfigId(cfg.id)}
+                      className={cn(
+                        "flex flex-col items-start gap-0.5 text-xs",
+                        selectedConfigId === cfg.id
+                          ? "text-primary font-medium"
+                          : "text-popover-foreground"
+                      )}
+                    >
+                      <span className="truncate w-full">{cfg.label}</span>
+                      <span className="text-[10px] text-muted-foreground font-mono truncate w-full">
+                        {cfg.display_phone_number || cfg.phone_number_id}
+                      </span>
+                    </DropdownMenuItem>
+                  ))}
+                  {filteredNumberOptions.length === 0 && (
+                    <p className="px-2 py-2 text-[11px] text-muted-foreground">
+                      No matching numbers
+                    </p>
+                  )}
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
 
         {hasContactFilters && (
           <div className="flex flex-wrap items-center gap-1">
+            {selectedConfig && (
+              <button
+                onClick={() => setSelectedConfigId(null)}
+                className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[11px] text-emerald-400 hover:bg-emerald-500/20"
+              >
+                <Phone className="h-2.5 w-2.5 shrink-0" />
+                <span className="max-w-24 truncate">{selectedConfig.label}</span>
+                <X className="h-3 w-3" />
+              </button>
+            )}
             {selectedTagIds.map((id) => {
               const tag = tagsById.get(id);
               return (
@@ -416,6 +585,7 @@ export function ConversationList({
                 conversation={conv}
                 isActive={conv.id === activeConversationId}
                 onSelect={handleSelect}
+                now={now}
                 t={t}
               />
             ))}
@@ -430,6 +600,7 @@ interface ConversationItemProps {
   conversation: Conversation;
   isActive: boolean;
   onSelect: (conversation: Conversation) => void;
+  now: number;
   t: ReturnType<typeof useTranslations>;
 }
 
@@ -437,6 +608,7 @@ function ConversationItem({
   conversation,
   isActive,
   onSelect,
+  now,
   t,
 }: ConversationItemProps) {
   const contact = conversation.contact;
@@ -452,6 +624,8 @@ function ConversationItem({
         addSuffix: false,
       })
     : "";
+
+  const sla = computeSlaState(conversation, now);
 
   return (
     <button
@@ -482,6 +656,67 @@ function ConversationItem({
           </span>
           <span className="shrink-0 text-[10px] text-muted-foreground">{timeAgo}</span>
         </div>
+        {(conversation.whatsapp_config ||
+          (conversation.channel && conversation.channel !== "whatsapp") ||
+          sla.status !== "none" ||
+          conversation.csat_score ||
+          conversation.lead_temperature) && (
+          <div className="mt-0.5 flex flex-wrap items-center gap-1">
+            {conversation.channel === "instagram" && (
+              <span className="inline-flex items-center rounded border border-pink-500/30 bg-pink-500/10 px-1.5 py-0 text-[10px] font-medium text-pink-400">
+                IG
+              </span>
+            )}
+            {conversation.channel === "messenger" && (
+              <span className="inline-flex items-center rounded border border-blue-500/30 bg-blue-500/10 px-1.5 py-0 text-[10px] font-medium text-blue-400">
+                Messenger
+              </span>
+            )}
+            {conversation.whatsapp_config && (
+              <span
+                className="inline-flex max-w-full items-center gap-1 rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0 text-[10px] font-medium text-emerald-400 truncate"
+                title={
+                  conversation.whatsapp_config.display_phone_number ??
+                  conversation.whatsapp_config.phone_number_id
+                }
+              >
+                {conversation.whatsapp_config.label}
+              </span>
+            )}
+            <LeadTempBadge
+              temperature={conversation.lead_temperature}
+              score={conversation.lead_score}
+            />
+            {sla.status !== "none" && sla.label && (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-0.5 rounded border px-1.5 py-0 text-[10px] font-medium",
+                  sla.status === "breached"
+                    ? "border-red-500/35 bg-red-500/15 text-red-400"
+                    : sla.status === "warning"
+                      ? "border-amber-500/35 bg-amber-500/15 text-amber-400"
+                      : "border-border bg-muted/60 text-muted-foreground",
+                )}
+              >
+                {sla.status === "breached" ? (
+                  <AlertTriangle className="h-2.5 w-2.5" />
+                ) : (
+                  <Clock className="h-2.5 w-2.5" />
+                )}
+                {sla.label}
+              </span>
+            )}
+            {conversation.csat_score && (
+              <span
+                className="inline-flex items-center gap-0.5 rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0 text-[10px] font-medium text-amber-400"
+                title={`Customer rating: ${conversation.csat_score}/5`}
+              >
+                <Star className="h-2.5 w-2.5 fill-amber-400" />
+                {conversation.csat_score}/5
+              </span>
+            )}
+          </div>
+        )}
         <div className="mt-0.5 flex items-center justify-between gap-2">
           <p className="truncate text-xs text-muted-foreground">
             {conversation.last_message_text || t("noMessagesYet")}

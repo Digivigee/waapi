@@ -7,6 +7,7 @@ import { MODES, THEMES, type Mode, type ThemeId } from "@/lib/themes";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { SettingsPanelHead } from "./settings-panel-head";
+import { LanguageSwitcher } from "./language-switcher";
 
 /**
  * Appearance panel — light/dark mode + accent-color picker.
@@ -72,6 +73,10 @@ export function AppearancePanel() {
             />
           ))}
         </div>
+      </div>
+
+      <div className="mt-8 border-t border-border pt-6">
+        <LanguageSwitcher />
       </div>
     </section>
   );

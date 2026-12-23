@@ -1,7 +1,7 @@
 {
-  "name": "Wamic — AI WhatsApp CRM",
-  "short_name": "Wamic",
-  "description": "Enterprise WhatsApp CRM by AmicGen",
+  "name": "RAASUITE API",
+  "short_name": "RAASUITE",
+  "description": "Smart Messaging. Seamless Automation. Enterprise WhatsApp Business API Platform by DIGIVIGEE.",
   "icons": [
     {
       "src": "/android-chrome-192x192.png",
@@ -16,8 +16,8 @@
       "purpose": "any maskable"
     }
   ],
-  "theme_color": "#059669",
-  "background_color": "#020617",
+  "theme_color": "#002667",
+  "background_color": "#F3F6FC",
   "display": "standalone",
   "start_url": "/dashboard"
 }

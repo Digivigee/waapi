@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { MessageTemplate } from '@/types';
+import type { MessageTemplate, WhatsAppConfigSummary } from '@/types';
 import { Button } from '@/components/ui/button';
-import { Loader2, FileText, ArrowRight } from 'lucide-react';
+import { Label } from '@/components/ui/label';
+import { Loader2, FileText, ArrowRight, Phone } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 const categoryColors: Record<string, string> = {
@@ -16,31 +17,54 @@ const categoryColors: Record<string, string> = {
 interface Step1Props {
   selectedTemplate: MessageTemplate | null;
   onSelect: (template: MessageTemplate) => void;
+  selectedConfigId?: string | null;
+  onSelectConfigId?: (configId: string | null) => void;
   onNext: () => void;
   onBack: () => void;
 }
 
-export function Step1ChooseTemplate({ selectedTemplate, onSelect, onNext, onBack }: Step1Props) {
+export function Step1ChooseTemplate({
+  selectedTemplate,
+  onSelect,
+  selectedConfigId = null,
+  onSelectConfigId,
+  onNext,
+  onBack,
+}: Step1Props) {
   const t = useTranslations('Broadcasts.wizard');
   const [templates, setTemplates] = useState<MessageTemplate[]>([]);
+  const [configs, setConfigs] = useState<WhatsAppConfigSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    async function fetchTemplates() {
+    async function fetchData() {
       try {
         const supabase = createClient();
-        // Only APPROVED templates can be sent via Meta — anything else
-        // would 400 at broadcast time. Hide them rather than letting
-        // the user pick a template that will fail.
-        const { data, error: fetchError } = await supabase
-          .from('message_templates')
-          .select('*')
-          .eq('status', 'APPROVED')
-          .order('created_at', { ascending: false });
+        const [tplRes, cfgRes] = await Promise.all([
+          supabase
+            .from('message_templates')
+            .select('*')
+            .eq('status', 'APPROVED')
+            .order('created_at', { ascending: false }),
+          fetch('/api/whatsapp/config?limit=200', { cache: 'no-store' })
+            .then((r) => r.json())
+            .catch(() => null),
+        ]);
 
-        if (fetchError) throw fetchError;
-        setTemplates(data ?? []);
+        if (tplRes.error) throw tplRes.error;
+        setTemplates((tplRes.data as MessageTemplate[]) ?? []);
+
+        if (cfgRes && Array.isArray(cfgRes.configs)) {
+          const active = (cfgRes.configs as WhatsAppConfigSummary[]).filter(
+            (c) => c.is_active
+          );
+          setConfigs(active);
+          if (!selectedConfigId && onSelectConfigId) {
+            const def = active.find((c) => c.is_default) ?? active[0] ?? null;
+            if (def) onSelectConfigId(def.id);
+          }
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : t('chooseTemplate.errorLoad'));
       } finally {
@@ -48,8 +72,18 @@ export function Step1ChooseTemplate({ selectedTemplate, onSelect, onNext, onBack
       }
     }
 
-    fetchTemplates();
+    void fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const visibleTemplates = useMemo(() => {
+    if (!selectedConfigId) return templates;
+    return templates.filter(
+      (tpl) =>
+        tpl.whatsapp_config_id === selectedConfigId ||
+        tpl.whatsapp_config_id == null
+    );
+  }, [templates, selectedConfigId]);
 
   if (loading) {
     return (
@@ -76,7 +110,33 @@ export function Step1ChooseTemplate({ selectedTemplate, onSelect, onNext, onBack
         </p>
       </div>
 
-      {templates.length === 0 ? (
+      {configs.length > 0 && (
+        <div className="rounded-xl border border-border bg-card/60 p-4 space-y-2">
+          <Label
+            htmlFor="broadcast-from-number"
+            className="text-xs font-medium text-foreground flex items-center gap-1.5"
+          >
+            <Phone className="h-3.5 w-3.5 text-emerald-400" />
+            Send From (WhatsApp Number)
+          </Label>
+          <select
+            id="broadcast-from-number"
+            value={selectedConfigId ?? ''}
+            onChange={(e) => onSelectConfigId?.(e.target.value || null)}
+            className="flex h-9 w-full rounded-md border border-border bg-background px-3 py-1 text-sm text-foreground shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+          >
+            {configs.map((cfg) => (
+              <option key={cfg.id} value={cfg.id}>
+                {cfg.label}
+                {cfg.display_phone_number ? ` (${cfg.display_phone_number})` : ''}
+                {cfg.is_default ? ' · Default' : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {visibleTemplates.length === 0 ? (
         <div className="flex h-48 flex-col items-center justify-center rounded-xl border border-border bg-card/50">
           <FileText className="mb-2 h-8 w-8 text-muted-foreground" />
           <p className="text-sm text-muted-foreground">{t('chooseTemplate.noTemplates')}</p>
@@ -84,7 +144,7 @@ export function Step1ChooseTemplate({ selectedTemplate, onSelect, onNext, onBack
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {templates.map((template) => {
+          {visibleTemplates.map((template) => {
             const isSelected = selectedTemplate?.id === template.id;
             const catColor = categoryColors[template.category] ?? categoryColors.Utility;
 
@@ -109,9 +169,6 @@ export function Step1ChooseTemplate({ selectedTemplate, onSelect, onNext, onBack
                 <p className="line-clamp-3 text-xs text-muted-foreground">{template.body_text}</p>
                 <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
                   <span>{template.language ?? 'en_US'}</span>
-                  {/* Status is omitted on purpose — every template
-                      shown here is already filtered to APPROVED,
-                      so the chip carried no information. */}
                 </div>
               </button>
             );

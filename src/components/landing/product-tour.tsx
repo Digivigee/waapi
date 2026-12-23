@@ -128,7 +128,7 @@ export function ProductTour() {
                       <div className="h-3 w-3 rounded-full bg-amber-500/80" />
                       <div className="h-3 w-3 rounded-full bg-emerald-500/80" />
                     </div>
-                    <span className="ml-2 font-mono text-zinc-500">Inbox · wamic</span>
+                    <span className="ml-2 font-mono text-zinc-500">Inbox · RAASUITE API</span>
                   </div>
 
                   {/* Window Body: Two Column Chat */}
@@ -265,7 +265,7 @@ export function ProductTour() {
                       <div className="h-3 w-3 rounded-full bg-amber-500/80" />
                       <div className="h-3 w-3 rounded-full bg-emerald-500/80" />
                     </div>
-                    <span className="ml-2 font-mono text-zinc-500">Automations · wacrm</span>
+                    <span className="ml-2 font-mono text-zinc-500">Automations · RAASUITE API</span>
                   </div>
 
                   {/* Flow Tree Diagram */}
@@ -377,7 +377,7 @@ export function ProductTour() {
                       <div className="h-3 w-3 rounded-full bg-amber-500/80" />
                       <div className="h-3 w-3 rounded-full bg-emerald-500/80" />
                     </div>
-                    <span className="ml-2 font-mono text-zinc-500">Pipelines · wacrm</span>
+                    <span className="ml-2 font-mono text-zinc-500">Pipelines · RAASUITE API</span>
                   </div>
 
                   {/* Kanban Columns */}
@@ -489,7 +489,7 @@ export function ProductTour() {
                       <div className="h-3 w-3 rounded-full bg-amber-500/80" />
                       <div className="h-3 w-3 rounded-full bg-emerald-500/80" />
                     </div>
-                    <span className="ml-2 font-mono text-zinc-500">Dashboard · wacrm</span>
+                    <span className="ml-2 font-mono text-zinc-500">Dashboard · RAASUITE API</span>
                   </div>
 
                   {/* 3 Metric Cards */}

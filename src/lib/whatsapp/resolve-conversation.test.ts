@@ -69,7 +69,10 @@ function makeDb(script: Script): SupabaseClient {
     },
     maybeSingle: () => {
       if (table === 'whatsapp_config')
-        return Promise.resolve({ data: script.config ?? null, error: null });
+        return Promise.resolve({
+          data: script.config ? { id: 'cfg-1', ...script.config } : null,
+          error: null,
+        });
       return Promise.resolve({ data: null, error: null });
     },
     single: () => {
@@ -97,9 +100,17 @@ function makeDb(script: Script): SupabaseClient {
       }
       return Promise.resolve({ data: null, error: null });
     },
-    // Thenable: `await db.from().update().eq()` lands here.
-    then: (resolve: (v: { data: null; error: null }) => void) =>
-      resolve({ data: null, error: null }),
+    // Thenable: `await db.from().update().eq()` and `resolveWhatsAppConfig` land here.
+    then: (resolve: (v: { data: unknown; error: null }) => void) =>
+      resolve({
+        data:
+          table === 'whatsapp_config'
+            ? script.config
+              ? [{ id: 'cfg-1', ...script.config }]
+              : []
+            : null,
+        error: null,
+      }),
   };
 
   return {
@@ -168,6 +179,7 @@ describe('resolveConversationByPhone', () => {
     expect(res).toEqual({
       conversationId: 'cv1',
       contactId: 'c1',
+      whatsappConfigId: 'cfg-1',
       contactCreated: false,
       conversationCreated: false,
     });
@@ -190,6 +202,7 @@ describe('resolveConversationByPhone', () => {
     expect(res).toEqual({
       conversationId: 'cv2',
       contactId: 'c2',
+      whatsappConfigId: 'cfg-1',
       contactCreated: true,
       conversationCreated: true,
     });
@@ -224,6 +237,7 @@ describe('resolveConversationByPhone', () => {
     expect(res).toEqual({
       conversationId: 'cv-new',
       contactId: 'c1',
+      whatsappConfigId: 'cfg-1',
       contactCreated: false,
       conversationCreated: true,
     });
@@ -261,6 +275,7 @@ describe('resolveConversationByPhone', () => {
     expect(res).toEqual({
       conversationId: 'cv-raced',
       contactId: 'c1',
+      whatsappConfigId: 'cfg-1',
       contactCreated: false,
       conversationCreated: false,
     });

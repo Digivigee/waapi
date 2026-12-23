@@ -6,6 +6,7 @@ import {
   toErrorResponse,
 } from '@/lib/auth/account'
 import { decrypt } from '@/lib/whatsapp/encryption'
+import { resolveWhatsAppConfig } from '@/lib/whatsapp/resolve-config'
 import { normalizeStatus } from '@/lib/whatsapp/template-status-normalize'
 import type { TemplateButton, TemplateSampleValues } from '@/types'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
@@ -131,28 +132,40 @@ function extractSampleValues(
   return sv
 }
 
-export async function POST() {
+export async function POST(request?: Request) {
   try {
-    // Syncing rewrites the account-wide template catalog, which is
-    // settings-class data: `canEditSettings` and the message_templates
-    // insert/update RLS policies (migration 017) both require 'admin'.
-    // Resolving account_id off the profile only proved membership.
     const { supabase, accountId, userId } = await requireRole('admin')
 
     const limit = checkRateLimit(`whatsapp-admin:${userId}`, RATE_LIMITS.whatsappAdmin)
     if (!limit.success) return rateLimitResponse(limit)
 
-    const { data: config, error: configError } = await supabase
-      .from('whatsapp_config')
-      .select('*')
-      .eq('account_id', accountId)
-      .single()
+    let requestedConfigId: string | null = null
+    if (request) {
+      const urlConfigId = new URL(request.url).searchParams.get('configId')?.trim()
+      if (urlConfigId) {
+        requestedConfigId = urlConfigId
+      } else {
+        const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
+        const bodyId =
+          typeof body?.whatsapp_config_id === 'string'
+            ? body.whatsapp_config_id.trim()
+            : typeof body?.configId === 'string'
+              ? body.configId.trim()
+              : ''
+        if (bodyId) requestedConfigId = bodyId
+      }
+    }
 
-    if (configError || !config) {
+    const config = await resolveWhatsAppConfig(supabase, accountId, {
+      configId: requestedConfigId,
+    })
+
+    if (!config) {
       return NextResponse.json(
         {
-          error:
-            t('common.whatsappNotConfiguredConnect'),
+          error: requestedConfigId
+            ? 'Specified WhatsApp number not found in this account.'
+            : t('common.whatsappNotConfiguredConnect'),
         },
         { status: 400 },
       )
@@ -225,9 +238,8 @@ export async function POST() {
           : null
 
       const row = {
-        // Account tenancy. account_id is NOT NULL on message_templates
-        // post-017, so an INSERT without it errors.
         account_id: accountId,
+        whatsapp_config_id: config.id,
         name: t.name,
         category: normalizeCategory(t.category),
         language: t.language,
@@ -248,6 +260,7 @@ export async function POST() {
         .from('message_templates')
         .select('id')
         .eq('account_id', accountId)
+        .eq('whatsapp_config_id', config.id)
         .eq('name', t.name)
         .eq('language', t.language)
         .order('updated_at', { ascending: false })

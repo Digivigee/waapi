@@ -34,6 +34,11 @@ vi.mock('@/lib/supabase/server', () => ({
           data: table === 'whatsapp_config' ? { access_token: 'enc-token' } : null,
           error: null,
         }),
+        then: (resolve: (v: { data: unknown; error: null }) => unknown) =>
+          resolve({
+            data: table === 'whatsapp_config' ? [{ access_token: 'enc-token' }] : [],
+            error: null,
+          }),
       }
       return chain
     },

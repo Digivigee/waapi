@@ -340,6 +340,7 @@ export function ContactDetailView({
   async function handleSendTemplate(
     template: MessageTemplate,
     values: TemplateSendValues,
+    whatsappConfigId?: string | null,
   ) {
     if (!contactId) return;
     setSendingTemplate(true);
@@ -348,9 +349,8 @@ export function ContactDetailView({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          // No conversation_id — the route find-or-creates one for this
-          // contact, mirroring the inbox template-send payload otherwise.
           contact_id: contactId,
+          ...(whatsappConfigId ? { whatsapp_config_id: whatsappConfigId } : {}),
           message_type: 'template',
           template_name: template.name,
           template_language: template.language,
@@ -766,6 +766,7 @@ export function ContactDetailView({
       open={templatePickerOpen}
       onOpenChange={setTemplatePickerOpen}
       onSelect={handleSendTemplate}
+      showFromNumber
     />
     </>
   );

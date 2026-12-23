@@ -20,7 +20,7 @@ export default function AccountSuspendedPage() {
             Workspace Suspended
           </h1>
           <p className="text-sm text-slate-400">
-            This Wamic CRM workspace has been paused by AmicGen Administration.
+            This RAASUITE API workspace has been paused by the administrator.
           </p>
         </div>
 
@@ -34,15 +34,15 @@ export default function AccountSuspendedPage() {
 
         <div className="space-y-3 pt-2">
           <p className="text-xs text-slate-400 font-medium">
-            To reactivate your WhatsApp CRM, contact AmicGen Support:
+            To reactivate your WhatsApp CRM, contact RAASUITE API Support:
           </p>
           <div className="flex flex-col gap-2 text-xs">
             <a
-              href="mailto:support@amicgen.com"
+              href="mailto:support@digivigee.com"
               className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition font-medium"
             >
               <Mail className="h-4 w-4 text-emerald-400" />
-              support@amicgen.com
+              support@digivigee.com
             </a>
           </div>
         </div>

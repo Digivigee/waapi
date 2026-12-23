@@ -282,7 +282,7 @@ function SignupPageInner() {
         </CardContent>
       </Card>
       <div className="mt-6 flex flex-col items-center gap-2 text-center text-xs text-muted-foreground">
-        <p>© {new Date().getFullYear()} AmicGen Inc. All rights reserved.</p>
+        <p>© {new Date().getFullYear()} RAASUITE API. All rights reserved.</p>
         <div className="flex items-center gap-3">
           <Link href="/privacy" className="hover:text-foreground hover:underline">
             Privacy Policy

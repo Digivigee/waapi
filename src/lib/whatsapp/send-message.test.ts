@@ -234,7 +234,9 @@ function sendPathDb(
           return builder;
         },
         update: (row: Record<string, unknown>) => {
-          if (table === 'conversations') captured.conversation = row;
+          if (table === 'conversations') {
+            captured.conversation = { ...captured.conversation, ...row };
+          }
           return builder;
         },
         maybeSingle: async () => ({ data: null, error: null }),
@@ -248,10 +250,15 @@ function sendPathDb(
           }
           return { data: null, error: null };
         },
-        // Bare-await result — only message_templates is read this way.
+        // Bare-await result — message_templates and resolveWhatsAppConfig read this way.
         then: (resolve: (r: { data: unknown[]; error: null }) => unknown) =>
           resolve({
-            data: table === 'message_templates' ? templateRows : [],
+            data:
+              table === 'message_templates'
+                ? templateRows
+                : table === 'whatsapp_config'
+                  ? [config]
+                  : [],
             error: null,
           }),
       };

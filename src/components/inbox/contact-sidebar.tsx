@@ -1,10 +1,14 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
-import type { Contact, Deal, ContactNote, Tag } from "@/types";
+import type { AccountMember, Contact, Conversation, Deal, ContactNote, Tag } from "@/types";
+import { memberMentionHandle } from "@/lib/inbox/productivity";
+import { HighlightedNoteText } from "./mention-highlight";
+import { CommerceQuickActions } from "./commerce-quick-actions";
+import { AiInsightsCard } from "./ai-insights-card";
 import {
   Phone,
   Mail,
@@ -15,6 +19,7 @@ import {
   DollarSign,
   StickyNote,
   Plus,
+  AtSign,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -24,9 +29,17 @@ import { contactHandle } from "@/lib/whatsapp/wa-identity";
 
 interface ContactSidebarProps {
   contact: Contact | null;
+  conversation?: Conversation | null;
+  conversationId?: string | null;
+  whatsappConfigId?: string | null;
 }
 
-export function ContactSidebar({ contact }: ContactSidebarProps) {
+export function ContactSidebar({
+  contact,
+  conversation,
+  conversationId,
+  whatsappConfigId,
+}: ContactSidebarProps) {
   const tSidebar = useTranslations("Inbox.sidebar");
   const tThread = useTranslations("Inbox.messageThread");
 
@@ -37,6 +50,48 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
   const [tags, setTags] = useState<(Tag & { contact_tag_id: string })[]>([]);
   const [newNote, setNewNote] = useState("");
   const [addingNote, setAddingNote] = useState(false);
+  const [members, setMembers] = useState<AccountMember[]>([]);
+
+  useEffect(() => {
+    if (!accountId) return;
+    let cancelled = false;
+    fetch("/api/account/members", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.members)) {
+          setMembers(data.members as AccountMember[]);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [accountId]);
+
+  const mentionMatch = useMemo(() => {
+    const m = /(?:^|\s)@([a-zA-Z0-9._+-]*)$/.exec(newNote);
+    return m ? m[1].toLowerCase() : null;
+  }, [newNote]);
+
+  const mentionCandidates = useMemo(() => {
+    if (mentionMatch === null) return [];
+    return members
+      .filter((m) => {
+        if (!mentionMatch) return true;
+        const handle = memberMentionHandle(m);
+        return (
+          handle.includes(mentionMatch) ||
+          (m.full_name ?? "").toLowerCase().includes(mentionMatch) ||
+          (m.email ?? "").toLowerCase().includes(mentionMatch)
+        );
+      })
+      .slice(0, 6);
+  }, [members, mentionMatch]);
+
+  const insertMention = useCallback((member: AccountMember) => {
+    const handle = memberMentionHandle(member);
+    setNewNote((prev) => prev.replace(/(^|\s)@([a-zA-Z0-9._+-]*)$/, `$1@${handle} `));
+  }, []);
 
   const fetchContactData = useCallback(async () => {
     if (!contact) return;
@@ -99,28 +154,23 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
     if (!accountId) return;
     setAddingNote(true);
 
-    const supabase = createClient();
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-    const user = session?.user;
-
-    const { data, error } = await supabase
-      .from("contact_notes")
-      .insert({
-        contact_id: contact.id,
-        account_id: accountId,
-        user_id: user?.id,
-        note_text: newNote.trim(),
-      })
-      .select()
-      .single();
-
-    if (!error && data) {
-      setNotes((prev) => [data, ...prev]);
-      setNewNote("");
+    try {
+      const res = await fetch("/api/inbox/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contact_id: contact.id,
+          note_text: newNote.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.note) {
+        setNotes((prev) => [data.note as ContactNote, ...prev]);
+        setNewNote("");
+      }
+    } finally {
+      setAddingNote(false);
     }
-    setAddingNote(false);
   }, [contact, newNote, accountId]);
 
   if (!contact) {
@@ -156,6 +206,25 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
             </h3>
             {contact.company && (
               <p className="text-xs text-muted-foreground">{contact.company}</p>
+            )}
+            {(conversation?.lead_source === "ctwa_ad" ||
+              conversation?.ad_headline ||
+              contact.lead_source === "ctwa_ad" ||
+              contact.ad_headline) && (
+              <div
+                className="mt-2 inline-flex max-w-full items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-medium text-amber-400"
+                title={
+                  conversation?.ad_body ||
+                  contact.ad_body ||
+                  conversation?.ad_source_id ||
+                  contact.ad_source_id ||
+                  "Click-to-WhatsApp Ad"
+                }
+              >
+                <span className="truncate">
+                  CTWA Ad: {conversation?.ad_headline || contact.ad_headline || conversation?.ad_source_id || contact.ad_source_id || "Referral"}
+                </span>
+              </div>
             )}
           </div>
 
@@ -266,12 +335,12 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
               <StickyNote className="h-3 w-3" />
               {tSidebar("notes")}
             </div>
-            <div className="mt-2">
+            <div className="relative mt-2">
               <div className="flex gap-2">
                 <textarea
                   value={newNote}
                   onChange={(e) => setNewNote(e.target.value)}
-                  placeholder={tSidebar("addNotePlaceholder")}
+                  placeholder={`${tSidebar("addNotePlaceholder")} (@ to mention)`}
                   rows={2}
                   className="flex-1 resize-none rounded-lg border border-border bg-muted px-3 py-2 text-xs text-foreground placeholder-muted-foreground outline-none focus:border-primary/50"
                 />
@@ -285,14 +354,35 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
                 </Button>
               </div>
 
+              {mentionCandidates.length > 0 && (
+                <div className="mt-1 rounded-lg border border-border bg-popover p-1 shadow-md">
+                  {mentionCandidates.map((m) => (
+                    <button
+                      key={m.user_id}
+                      type="button"
+                      onClick={() => insertMention(m)}
+                      className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-muted"
+                    >
+                      <AtSign className="h-3 w-3 shrink-0 text-primary" />
+                      <span className="truncate font-medium text-foreground">
+                        {m.full_name || m.email || m.user_id.slice(0, 8)}
+                      </span>
+                      <span className="ml-auto truncate text-[10px] text-muted-foreground">
+                        @{memberMentionHandle(m)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <div className="mt-2 space-y-2">
                 {notes.map((note) => (
                   <div
                     key={note.id}
                     className="rounded-lg bg-muted px-3 py-2"
                   >
-                    <p className="whitespace-pre-wrap text-xs text-muted-foreground">
-                      {note.note_text}
+                    <p className="whitespace-pre-wrap text-xs text-foreground/85">
+                      <HighlightedNoteText text={note.note_text} />
                     </p>
                     <p className="mt-1 text-[10px] text-muted-foreground">
                       {format(new Date(note.created_at), "MMM d, yyyy HH:mm")}
@@ -302,6 +392,14 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
               </div>
             </div>
           </div>
+
+          <AiInsightsCard conversation={conversation ?? null} />
+
+          <CommerceQuickActions
+            contactId={contact.id}
+            conversationId={conversationId}
+            whatsappConfigId={whatsappConfigId}
+          />
         </div>
       </ScrollArea>
     </div>

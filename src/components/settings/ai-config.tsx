@@ -75,6 +75,9 @@ export function AiConfig() {
   const [isActive, setIsActive] = useState(false);
   const [autoReplyEnabled, setAutoReplyEnabled] = useState(false);
   const [maxPerConversation, setMaxPerConversation] = useState(3);
+  const [autoScoreLeads, setAutoScoreLeads] = useState(false);
+  const [autoCreateDeals, setAutoCreateDeals] = useState(false);
+  const [autoDealMinScore, setAutoDealMinScore] = useState(75);
   // Empty string = leave unassigned (shared queue).
   const [handoffAgentId, setHandoffAgentId] = useState('');
   const [members, setMembers] = useState<AccountMember[]>([]);
@@ -103,6 +106,11 @@ export function AiConfig() {
         setIsActive(data.is_active);
         setAutoReplyEnabled(data.auto_reply_enabled);
         setMaxPerConversation(data.auto_reply_max_per_conversation ?? 3);
+        setAutoScoreLeads(Boolean(data.auto_score_leads));
+        setAutoCreateDeals(Boolean(data.auto_create_deals));
+        setAutoDealMinScore(
+          typeof data.auto_deal_min_score === 'number' ? data.auto_deal_min_score : 75,
+        );
         setHandoffAgentId(data.handoff_agent_id ?? '');
         setHasStoredKey(Boolean(data.has_key));
         setApiKey(data.has_key ? MASKED_KEY : '');
@@ -156,6 +164,9 @@ export function AiConfig() {
     is_active: isActive,
     auto_reply_enabled: autoReplyEnabled,
     auto_reply_max_per_conversation: maxPerConversation,
+    auto_score_leads: autoScoreLeads,
+    auto_create_deals: autoCreateDeals,
+    auto_deal_min_score: autoDealMinScore,
     handoff_agent_id: handoffAgentId || null,
   });
 
@@ -465,6 +476,61 @@ export function AiConfig() {
                 checked={autoReplyEnabled}
                 onCheckedChange={setAutoReplyEnabled}
                 disabled={disabled || !isActive}
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-4 rounded-md border border-border p-3">
+              <div>
+                <p className="text-sm font-medium text-foreground">
+                  Auto-score incoming leads
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Automatically score meaningful new conversations (0–100) and apply Hot / Warm / Cold tags.
+                </p>
+              </div>
+              <Switch
+                checked={autoScoreLeads}
+                onCheckedChange={setAutoScoreLeads}
+                disabled={disabled || !isActive}
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-4 rounded-md border border-border p-3">
+              <div>
+                <p className="text-sm font-medium text-foreground">
+                  Auto-create deals for hot leads
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Automatically extract and create a draft pipeline deal when lead score meets the threshold below.
+                </p>
+              </div>
+              <Switch
+                checked={autoCreateDeals}
+                onCheckedChange={setAutoCreateDeals}
+                disabled={disabled || !isActive || !autoScoreLeads}
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <Label htmlFor="ai-deal-threshold">Minimum deal score threshold</Label>
+                <p className="text-xs text-muted-foreground">
+                  Default is 75 (Hot lead). Only used when auto-create deals is enabled.
+                </p>
+              </div>
+              <Input
+                id="ai-deal-threshold"
+                type="number"
+                min={0}
+                max={100}
+                className="w-24"
+                value={autoDealMinScore}
+                onChange={(e) =>
+                  setAutoDealMinScore(
+                    Math.min(100, Math.max(0, Number.parseInt(e.target.value || '75', 10) || 75)),
+                  )
+                }
+                disabled={disabled || !isActive || !autoScoreLeads || !autoCreateDeals}
               />
             </div>
 

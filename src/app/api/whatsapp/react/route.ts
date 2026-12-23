@@ -14,6 +14,8 @@ import {
   setBusinessReaction,
 } from '@/lib/inbox/business-reaction';
 
+import { resolveWhatsAppConfig } from '@/lib/whatsapp/resolve-config';
+
 const t = getT('Api');
 
 /**
@@ -73,7 +75,7 @@ export async function POST(request: Request) {
 
     const { data: conversation, error: convError } = await supabase
       .from('conversations')
-      .select('id, account_id, contact:contacts(phone, wa_user_id)')
+      .select('id, account_id, whatsapp_config_id, contact:contacts(phone, wa_user_id)')
       .eq('id', targetMessage.conversation_id)
       .eq('account_id', accountId)
       .maybeSingle();
@@ -98,14 +100,16 @@ export async function POST(request: Request) {
       );
     }
 
-    // WhatsApp config + access token. Account-scoped post-multi-user.
-    const { data: config, error: configError } = await supabase
-      .from('whatsapp_config')
-      .select('phone_number_id, access_token')
-      .eq('account_id', accountId)
-      .single();
+    // Resolve the conversation's WhatsApp config, falling back to account default.
+    const convConfigId =
+      (conversation as { whatsapp_config_id?: string | null }).whatsapp_config_id ?? null;
+    const config =
+      (convConfigId
+        ? await resolveWhatsAppConfig(supabase, accountId, { configId: convConfigId })
+        : null) ??
+      (await resolveWhatsAppConfig(supabase, accountId, { requireActive: true }));
 
-    if (configError || !config) {
+    if (!config) {
       return NextResponse.json(
         { error: t('common.whatsappNotConfiguredDot') },
         { status: 400 },

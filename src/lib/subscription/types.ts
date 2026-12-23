@@ -5,7 +5,7 @@ export interface SubscriptionPlan {
   price_monthly: number;
   price_yearly: number;
   currency: string;
-  max_whatsapp_numbers: number; // -1 for unlimited
+  max_whatsapp_numbers: number | null; // null or -1 for unlimited
   max_agents: number; // -1 for unlimited
   max_broadcasts_monthly: number; // -1 for unlimited
   features: string[];
@@ -29,7 +29,7 @@ export interface AccountSubscriptionUsage {
   limits: {
     maxAgents: number;
     currentAgents: number;
-    maxWhatsApp: number;
+    maxWhatsApp: number | null;
     currentWhatsApp: number;
     maxBroadcasts: number;
     currentBroadcasts: number;

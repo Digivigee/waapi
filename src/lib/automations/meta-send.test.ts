@@ -35,7 +35,12 @@ vi.mock('./admin-client', () => ({
         },
         then: (resolve: (r: { data: unknown; error: null }) => unknown) =>
           resolve({
-            data: table === 'message_templates' ? state.templateRows : null,
+            data:
+              table === 'message_templates'
+                ? state.templateRows
+                : table === 'whatsapp_config'
+                  ? [{ id: 'cfg-1', phone_number_id: 'pn-1', access_token: 'token' }]
+                  : null,
             error: null,
           }),
       }

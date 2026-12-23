@@ -314,7 +314,7 @@ describe('handleTemplateWebhookChange — unknown template stub (#534)', () => {
       'whatsapp_config', // resolve the tenant
       'message_templates', // the stub INSERT
     ]);
-    expect(calls[1].select).toBe('account_id, user_id');
+    expect(calls[1].select).toBe('id, account_id, user_id');
     expect(calls[1].filter).toEqual({ column: 'waba_id', value: 'WABA-1' });
     expect(calls[2].insert).toEqual({
       account_id: 'acc-1',

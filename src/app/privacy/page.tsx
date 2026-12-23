@@ -7,7 +7,7 @@ import { ArrowLeft, Shield, Lock, Eye, FileText, CheckCircle2 } from "lucide-rea
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "Privacy Policy for Wamic CRM by AmicGen Inc. Learn how we collect, use, and protect your data.",
+    "Privacy Policy for RAASUITE API. Learn how we collect, use, and protect your data.",
   robots: {
     index: true,
     follow: true,
@@ -50,7 +50,7 @@ export default function PrivacyPolicyPage() {
             Privacy Policy
           </h1>
           <p className="mt-3 text-muted-foreground">
-            Wamic CRM by AmicGen Inc. — Last Updated: {lastUpdated}
+            RAASUITE API — Last Updated: {lastUpdated}
           </p>
         </div>
       </section>
@@ -67,12 +67,12 @@ export default function PrivacyPolicyPage() {
               Introduction
             </h2>
             <p>
-              Welcome to <strong>Wamic CRM</strong> (&ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;), operated by <strong>AmicGen Inc.</strong>. 
+              Welcome to <strong>RAASUITE API</strong> (&ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;), operated by <strong>RAASUITE API</strong>. 
               We are committed to protecting your privacy and ensuring your personal information is handled in a safe, transparent, and responsible manner.
             </p>
             <p>
               This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you visit or use our website 
-              (<strong>https://wamic.amicgen.com</strong>), our application, and our customer relationship management (CRM) services, including our integrations with the Meta WhatsApp Business Platform and Google Authentication.
+              (<strong>https://waba.digivigee.com</strong>), our application, and our customer relationship management (CRM) services, including our integrations with the Meta WhatsApp Business Platform and Google Authentication.
             </p>
           </section>
 
@@ -108,7 +108,7 @@ export default function PrivacyPolicyPage() {
               <span>Google API Services User Data Policy Compliance</span>
             </div>
             <p className="text-foreground text-sm font-medium">
-              Wamic CRM&apos;s use and transfer of information received from Google APIs to any other app will adhere to the{' '}
+              RAASUITE API&apos;s use and transfer of information received from Google APIs to any other app will adhere to the{' '}
               <a
                 href="https://developers.google.com/terms/api-services-user-data-policy"
                 target="_blank"
@@ -217,7 +217,7 @@ export default function PrivacyPolicyPage() {
             </p>
             <ul className="list-disc pl-6 space-y-1.5">
               <li><strong>Access &amp; Export:</strong> You may review and export your contacts and conversation data anytime through your CRM dashboard.</li>
-              <li><strong>Account Deletion:</strong> You have the right to request permanent deletion of your account and all associated data. You can initiate account deletion by emailing us at <strong className="text-foreground">amicgen.com@gmail.com</strong>. Upon receiving your request, all personal records, authentication credentials, and database records will be permanently expunged within 30 days.</li>
+              <li><strong>Account Deletion:</strong> You have the right to request permanent deletion of your account and all associated data. You can initiate account deletion by emailing us at <strong className="text-foreground">support@digivigee.com</strong>. Upon receiving your request, all personal records, authentication credentials, and database records will be permanently expunged within 30 days.</li>
             </ul>
           </section>
 
@@ -246,9 +246,9 @@ export default function PrivacyPolicyPage() {
               If you have any questions, concerns, or requests regarding this Privacy Policy or our data handling practices, please contact our Data Protection Officer at:
             </p>
             <div className="rounded-lg border border-border bg-card p-5 space-y-2">
-              <p className="font-semibold text-foreground">AmicGen Inc. — Wamic CRM Legal Team</p>
-              <p>Email: <a href="mailto:amicgen.com@gmail.com" className="text-primary hover:underline">amicgen.com@gmail.com</a></p>
-              <p>Website: <a href="https://wamic.amicgen.com" className="text-primary hover:underline">https://wamic.amicgen.com</a></p>
+              <p className="font-semibold text-foreground">RAASUITE API Legal Team</p>
+              <p>Email: <a href="mailto:support@digivigee.com" className="text-primary hover:underline">support@digivigee.com</a></p>
+              <p>Website: <a href="https://waba.digivigee.com" className="text-primary hover:underline">https://waba.digivigee.com</a></p>
             </div>
           </section>
         </div>
@@ -257,7 +257,7 @@ export default function PrivacyPolicyPage() {
       {/* Footer */}
       <footer className="border-t border-border bg-card/50 py-8 px-6 text-center text-xs text-muted-foreground">
         <div className="mx-auto flex max-w-4xl flex-col items-center justify-between gap-4 sm:flex-row">
-          <p>© {new Date().getFullYear()} AmicGen Inc. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} RAASUITE API. All rights reserved.</p>
           <div className="flex gap-4">
             <Link href="/privacy" className="text-foreground hover:underline">
               Privacy Policy

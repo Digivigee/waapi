@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { NextIntlClientProvider } from 'next-intl';
-import { getLocale, getMessages, getTranslations } from 'next-intl/server';
-import { Inter } from "next/font/google";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages, getTranslations } from "next-intl/server";
+import { Inter, Poppins, JetBrains_Mono } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { ThemedToaster } from "@/components/themed-toaster";
+import { PwaRegistrar } from "@/components/pwa-registrar";
 import {
   DEFAULT_MODE,
   DEFAULT_THEME,
@@ -16,23 +17,65 @@ import {
 } from "@/lib/themes";
 
 const inter = Inter({
-  variable: "--font-sans",
+  variable: "--font-inter",
   subsets: ["latin"],
+  display: "swap",
 });
+
+const poppins = Poppins({
+  variable: "--font-poppins",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const LOGO_OG_URL =
+  "https://res.cloudinary.com/fo84jlyd/image/upload/f_auto,q_auto:best/v1790627553/digivigee/digivigee_logo.png";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Metadata");
+  const description =
+    t("description") ||
+    "Smart Messaging. Seamless Automation. Enterprise WhatsApp Business API Platform by DIGIVIGEE.";
   return {
-    ...metadata,
-    description: t("description"),
+    ...baseMetadata,
+    description,
+    openGraph: {
+      title: "RAASUITE API — WhatsApp Business API Platform by DIGIVIGEE",
+      description,
+      siteName: "RAASUITE API",
+      url: "https://waba.digivigee.com",
+      type: "website",
+      images: [
+        {
+          url: LOGO_OG_URL,
+          alt: "RAASUITE API by DIGIVIGEE",
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: "RAASUITE API — WhatsApp Business API Platform by DIGIVIGEE",
+      description,
+      images: [LOGO_OG_URL],
+    },
   };
 }
 
-const metadata: Metadata = {
+const baseMetadata: Metadata = {
+  metadataBase: new URL("https://waba.digivigee.com"),
   title: {
-    default: "Wamic — AI WhatsApp CRM by AmicGen",
-    template: "%s — Wamic | WhatsApp CRM by AmicGen",
+    default: "RAASUITE API — WhatsApp Business API Platform by DIGIVIGEE",
+    template: "%s — RAASUITE API",
   },
+  description:
+    "Smart Messaging. Seamless Automation. Enterprise WhatsApp Business API Platform by DIGIVIGEE.",
   robots: {
     index: false,
     follow: false,
@@ -57,20 +100,12 @@ const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#020617",
+  themeColor: "#002667",
   colorScheme: "dark light",
 };
 
-// Inline boot script — runs before React hydrates so the user's
-// chosen accent (data-theme) AND mode (data-mode) are on the <html>
-// element before first paint. Without this every page load flashes
-// the server-rendered defaults for a frame before the React tree
-// mounts and applies the picked values.
-//
-// Kept dependency-free (no imports, no JSX) — must be a string the
-// browser can run as a single <script>. Knowledge of valid ids is
-// sourced from the THEME_IDS / MODES constants so adding one doesn't
-// silently break the boot path.
+// Inline boot script — runs before React hydrates so saved accent and mode
+// apply before first paint with zero FOUC.
 const THEME_BOOT_SCRIPT = `
 (function(){
   var d = document.documentElement;
@@ -112,14 +147,7 @@ export default async function RootLayout({
       lang={locale}
       data-theme={DEFAULT_THEME}
       data-mode={DEFAULT_MODE}
-      className={`${inter.variable} h-full antialiased`}
-      // The `theme-boot` script below rewrites `data-theme` and
-      // `data-mode` on <html> from localStorage before React hydrates,
-      // so for any non-default choice the client DOM intentionally
-      // differs from the server-rendered defaults. suppressHydration-
-      // Warning silences the expected mismatch — it only applies to
-      // this element's own attributes, so genuine mismatches in
-      // children still surface.
+      className={`${inter.variable} ${poppins.variable} ${jetbrainsMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>
@@ -134,6 +162,7 @@ export default async function RootLayout({
           <ThemeProvider>
             {children}
             <ThemedToaster />
+            <PwaRegistrar />
           </ThemeProvider>
         </NextIntlClientProvider>
       </body>

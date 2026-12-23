@@ -31,6 +31,10 @@ export interface AiConfig {
    *  knowledge base is embedded and semantic retrieval turns on; when
    *  null, retrieval falls back to lexical full-text search. */
   embeddingsApiKey: string | null
+  /** Phase 4: AI Intelligence toggles (migration 067). */
+  autoScoreLeads?: boolean
+  autoCreateDeals?: boolean
+  autoDealMinScore?: number
 }
 
 /** A single conversation turn in the shape both providers accept. */

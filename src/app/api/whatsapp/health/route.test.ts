@@ -18,6 +18,8 @@ vi.mock('@/lib/auth/account', async () => {
           b.select = () => b
           b.eq = () => b
           b.maybeSingle = async () => ({ data: storedConfig, error: null })
+          b.then = (resolve: (v: unknown) => unknown) =>
+            resolve({ data: storedConfig ? [storedConfig] : [], error: null })
           return b
         },
       },

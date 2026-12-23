@@ -100,10 +100,10 @@ export function DocsShell({ children }: { children: React.ReactNode }) {
           Stuck on Meta setup or webhook verification? Reach our team anytime.
         </p>
         <a
-          href="mailto:amicgen.com@gmail.com"
+          href="mailto:support@digivigee.com"
           className="inline-block text-xs font-medium text-emerald-400 hover:underline"
         >
-          amicgen.com@gmail.com
+          support@digivigee.com
         </a>
       </div>
     </nav>
@@ -189,7 +189,11 @@ export function DocsShell({ children }: { children: React.ReactNode }) {
       <footer className="mt-auto border-t border-zinc-800/80 bg-[#050608] py-8 px-6">
         <div className="mx-auto flex max-w-7xl flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
           <p>
-            © {new Date().getFullYear()} AmicGen Inc. — Wamic WhatsApp CRM Documentation.
+            © {new Date().getFullYear()}{" "}
+            <a href="https://digivigee.com" target="_blank" rel="noreferrer" className="text-zinc-300 hover:underline font-medium">
+              DIGIVIGEE
+            </a>
+            . All rights reserved. · RAASUITE API — WhatsApp Business API Platform · Smart Messaging. Seamless Automation.
           </p>
           <div className="flex items-center gap-5">
             <Link href="/" className="hover:text-zinc-300">

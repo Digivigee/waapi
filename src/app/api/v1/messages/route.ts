@@ -98,14 +98,17 @@ export async function POST(request: Request) {
       interactivePayload,
     });
 
-    // Find-or-create the conversation for this phone, then send. Both
-    // steps share `SendMessageError`, so one catch maps the whole
-    // pipeline to the envelope.
+    const requestedConfigId =
+      typeof body.whatsapp_config_id === 'string' && body.whatsapp_config_id.trim()
+        ? body.whatsapp_config_id.trim()
+        : null;
+
     const resolved = await resolveConversationByPhone(
       ctx.supabase,
       ctx.accountId,
       to,
-      typeof body.name === 'string' ? body.name : null
+      typeof body.name === 'string' ? body.name : null,
+      requestedConfigId
     );
 
     if (resolved.conversationCreated) {
@@ -136,6 +139,7 @@ export async function POST(request: Request) {
           typeof body.reply_to_message_id === 'string'
             ? body.reply_to_message_id
             : null,
+        whatsappConfigId: requestedConfigId,
       }
     );
 

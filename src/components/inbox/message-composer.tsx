@@ -22,6 +22,9 @@ import {
   Plus,
   MessageSquareDashed,
   Zap,
+  Clock,
+  StickyNote,
+  AtSign,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GatedButton } from "@/components/ui/gated-button";
@@ -53,8 +56,10 @@ import {
   blankButtonsPayload,
 } from "@/components/interactive/interactive-builder";
 import { validateInteractivePayload } from "@/lib/whatsapp/interactive";
-import type { InteractiveMessagePayload, QuickReply } from "@/types";
+import { memberMentionHandle } from "@/lib/inbox/productivity";
+import type { AccountMember, InteractiveMessagePayload, QuickReply } from "@/types";
 import { QuickReplyPicker } from "./quick-reply-picker";
+import { ScheduleMessageDialog } from "./schedule-message-dialog";
 
 /** Media content types an agent can send from the composer. */
 export type ComposerMediaKind = "image" | "video" | "document" | "audio";
@@ -111,6 +116,8 @@ interface MediaDraft {
 
 interface MessageComposerProps {
   conversationId: string;
+  contactId?: string;
+  whatsappConfigId?: string | null;
   sessionExpired: boolean;
   onSend: (text: string, replyToId?: string) => void;
   onSendMedia: (payload: SendMediaPayload) => void;
@@ -133,6 +140,8 @@ const OPUS_ENCODER_PATH = "/opus/encoderWorker.min.js";
 
 export function MessageComposer({
   conversationId,
+  contactId,
+  whatsappConfigId,
   sessionExpired,
   onSend,
   onSendMedia,
@@ -147,7 +156,26 @@ export function MessageComposer({
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [drafting, setDrafting] = useState(false);
+  const [noteMode, setNoteMode] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [members, setMembers] = useState<AccountMember[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!noteMode || members.length > 0) return;
+    let cancelled = false;
+    fetch("/api/account/members", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.members)) {
+          setMembers(data.members as AccountMember[]);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [noteMode, members.length]);
 
   // Enter-to-send only on devices with a mouse/keyboard (fine pointer).
   // On touch devices (phones) Enter inserts a newline and the Send button
@@ -237,7 +265,45 @@ export function MessageComposer({
 
   const handleSend = useCallback(async () => {
     const trimmed = text.trim();
-    if (!trimmed || sending || sessionExpired) return;
+    if (!trimmed || sending) return;
+
+    if (noteMode) {
+      if (!contactId) {
+        toast.error("Contact not loaded yet");
+        return;
+      }
+      setSending(true);
+      try {
+        const res = await fetch("/api/inbox/notes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contact_id: contactId,
+            conversation_id: conversationId,
+            note_text: trimmed,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          toast.error(data?.error || "Failed to save note");
+          return;
+        }
+        toast.success(
+          data?.mentionedCount > 0
+            ? `Note saved · ${data.mentionedCount} teammate(s) notified`
+            : "Internal note saved",
+        );
+        setText("");
+        if (textareaRef.current) {
+          textareaRef.current.style.height = "auto";
+        }
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
+
+    if (sessionExpired) return;
 
     setSending(true);
     try {
@@ -249,7 +315,7 @@ export function MessageComposer({
     } finally {
       setSending(false);
     }
-  }, [text, sending, sessionExpired, onSend, replyTo?.id]);
+  }, [text, sending, sessionExpired, noteMode, contactId, conversationId, onSend, replyTo?.id]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -746,41 +812,123 @@ export function MessageComposer({
               <Sparkles className="h-4 w-4" />
             )}
           </GatedButton>
+
+          <button
+            type="button"
+            onClick={() => setNoteMode((prev) => !prev)}
+            disabled={readOnly || !contactId}
+            title={noteMode ? "Switch to customer reply" : "Write internal note (@ to mention)"}
+            className={cn(
+              "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md transition-colors disabled:opacity-40",
+              noteMode
+                ? "bg-amber-500/20 text-amber-400 hover:bg-amber-500/30"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+          >
+            <StickyNote className="h-4 w-4" />
+          </button>
           </div>
 
-          <textarea
-            ref={textareaRef}
-            value={text}
-            onChange={handleChange}
-            onKeyDown={handleKeyDown}
-            placeholder={
-              readOnly
-                ? t("readOnlyPlaceholder")
-                : sessionExpired
-                  ? t("sessionExpiredPlaceholder")
-                  : t("typeMessagePlaceholder")
-            }
-            disabled={sessionExpired || readOnly}
-            rows={1}
-            // Textarea keeps its own inline title — the GatedButton
-            // wrapping pattern doesn't apply to non-button inputs.
-            // The placeholder text also surfaces the read-only state.
-            title={readOnly ? t("readOnlyTitle") : undefined}
-            className={cn(
-              "order-1 min-w-0 flex-1 resize-none rounded-xl border border-border bg-muted px-4 py-2.5 text-sm text-foreground placeholder-muted-foreground outline-none transition-colors focus:border-primary/50 sm:order-2",
-              (sessionExpired || readOnly) && "cursor-not-allowed opacity-50"
-            )}
-          />
+          <div className="relative order-1 min-w-0 flex-1 sm:order-2">
+            {noteMode &&
+              (() => {
+                const m = /(?:^|\s)@([a-zA-Z0-9._+-]*)$/.exec(text);
+                if (!m) return null;
+                const q = m[1].toLowerCase();
+                const matches = members
+                  .filter((mem) => {
+                    if (!q) return true;
+                    return (
+                      memberMentionHandle(mem).includes(q) ||
+                      (mem.full_name ?? "").toLowerCase().includes(q) ||
+                      (mem.email ?? "").toLowerCase().includes(q)
+                    );
+                  })
+                  .slice(0, 6);
+                if (matches.length === 0) return null;
+                return (
+                  <div className="absolute bottom-full left-0 z-30 mb-1.5 w-64 rounded-lg border border-border bg-popover p-1 shadow-lg">
+                    {matches.map((mem) => (
+                      <button
+                        key={mem.user_id}
+                        type="button"
+                        onClick={() => {
+                          const handle = memberMentionHandle(mem);
+                          setText((prev) =>
+                            prev.replace(/(^|\s)@([a-zA-Z0-9._+-]*)$/, `$1@${handle} `),
+                          );
+                          textareaRef.current?.focus();
+                        }}
+                        className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-muted"
+                      >
+                        <AtSign className="h-3 w-3 shrink-0 text-primary" />
+                        <span className="truncate font-medium text-foreground">
+                          {mem.full_name || mem.email || mem.user_id.slice(0, 8)}
+                        </span>
+                        <span className="ml-auto truncate text-[10px] text-muted-foreground">
+                          @{memberMentionHandle(mem)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                );
+              })()}
+            <textarea
+              ref={textareaRef}
+              value={text}
+              onChange={handleChange}
+              onKeyDown={handleKeyDown}
+              placeholder={
+                readOnly
+                  ? t("readOnlyPlaceholder")
+                  : noteMode
+                    ? "Add internal note… use @ to mention teammates"
+                    : sessionExpired
+                      ? t("sessionExpiredPlaceholder")
+                      : t("typeMessagePlaceholder")
+              }
+              disabled={readOnly || (!noteMode && sessionExpired)}
+              rows={1}
+              title={readOnly ? t("readOnlyTitle") : undefined}
+              className={cn(
+                "w-full resize-none rounded-xl border px-4 py-2.5 text-sm text-foreground placeholder-muted-foreground outline-none transition-colors",
+                noteMode
+                  ? "border-amber-500/40 bg-amber-500/10 focus:border-amber-500/70"
+                  : "border-border bg-muted focus:border-primary/50",
+                (readOnly || (!noteMode && sessionExpired)) && "cursor-not-allowed opacity-50",
+              )}
+            />
+          </div>
+
+          {!noteMode && (
+            <GatedButton
+              variant="ghost"
+              size="sm"
+              canAct={!readOnly}
+              gateReason={tGate("reasons.sendMessages")}
+              title={readOnly ? undefined : "Schedule message"}
+              onClick={() => setScheduleOpen(true)}
+              className="order-1 h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-primary sm:order-3"
+            >
+              <Clock className="h-4 w-4" />
+            </GatedButton>
+          )}
 
           <GatedButton
             size="sm"
             canAct={!readOnly}
             gateReason={tGate("reasons.sendMessages")}
-            disabled={!text.trim() || sessionExpired || sending}
+            disabled={!text.trim() || (!noteMode && sessionExpired) || sending}
             onClick={handleSend}
-            className="order-1 h-9 w-9 shrink-0 bg-primary p-0 hover:bg-primary/90 disabled:opacity-40 sm:order-3"
+            title={noteMode ? "Save internal note" : t("send")}
+            className={cn(
+              "order-1 h-9 w-9 shrink-0 p-0 disabled:opacity-40 sm:order-3",
+              noteMode
+                ? "bg-amber-500 text-zinc-950 hover:bg-amber-400"
+                : "bg-primary hover:bg-primary/90",
+            )}
           >
-            <Send className="h-4 w-4" />
+            {noteMode ? <StickyNote className="h-4 w-4" /> : <Send className="h-4 w-4" />}
           </GatedButton>
         </div>
       )}
@@ -790,7 +938,9 @@ export function MessageComposer({
           under the textarea left edge. */}
       {!draft && !recording && (
         <p className="mt-1 pl-1 text-[10px] text-muted-foreground sm:pl-[5.5rem]">
-          {t("draftHint")}
+          {noteMode
+            ? "Internal note — visible only to your team. Type @ to mention a teammate."
+            : t("draftHint")}
         </p>
       )}
 
@@ -832,6 +982,18 @@ export function MessageComposer({
         open={quickReplyOpen}
         onOpenChange={setQuickReplyOpen}
         onPick={handlePickQuickReply}
+      />
+
+      {/* Schedule message modal. */}
+      <ScheduleMessageDialog
+        open={scheduleOpen}
+        onOpenChange={setScheduleOpen}
+        conversationId={conversationId}
+        whatsappConfigId={whatsappConfigId}
+        initialBody={noteMode ? "" : text}
+        onScheduled={(cleared) => {
+          if (cleared) setText("");
+        }}
       />
     </div>
   );

@@ -138,7 +138,7 @@ export default function ForgotPasswordPage() {
         </CardContent>
       </Card>
       <p className="mt-6 text-center text-xs text-muted-foreground">
-        © {new Date().getFullYear()} AmicGen Inc. All rights reserved.
+        © {new Date().getFullYear()} RAASUITE API. All rights reserved.
       </p>
     </div>
   );

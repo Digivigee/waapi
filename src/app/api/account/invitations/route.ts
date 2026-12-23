@@ -135,7 +135,7 @@ function getBaseUrl(request: Request): string {
       "[POST /api/account/invitations] could not derive base URL from request; falling back to marketing domain",
     );
   }
-  return process.env.NEXT_PUBLIC_SITE_URL || "https://wamic.amicgen.com";
+  return process.env.NEXT_PUBLIC_SITE_URL || "https://waba.digivigee.com";
 }
 
 const MAX_LABEL_LEN = 80;

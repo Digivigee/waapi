@@ -209,11 +209,16 @@ function InboxPageInner() {
 
       const { data } = await supabase
         .from("whatsapp_config")
-        .select("status")
-        .eq("account_id", accountId)
-        .maybeSingle();
+        .select("status, is_active")
+        .eq("account_id", accountId);
 
-      setWhatsappConnected(data?.status === "connected");
+      const rows = Array.isArray(data) ? data : data ? [data] : [];
+      setWhatsappConnected(
+        rows.some(
+          (r: { status?: string; is_active?: boolean | null }) =>
+            r.status === "connected" && r.is_active !== false
+        )
+      );
     };
 
     checkConnection();
@@ -638,7 +643,12 @@ function InboxPageInner() {
             toggle — which is itself desktop-only — never affects it. */}
         {contactPanelOpen && (
           <div className="hidden lg:block">
-            <ContactSidebar contact={activeContact} />
+            <ContactSidebar
+              contact={activeContact}
+              conversation={activeConversation}
+              conversationId={activeConversation?.id ?? null}
+              whatsappConfigId={activeConversation?.whatsapp_config_id ?? null}
+            />
           </div>
         )}
       </div>

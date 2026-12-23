@@ -11,6 +11,7 @@ import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { BrowserNotificationsListener } from "@/components/notifications/browser-notifications-listener";
 
 import { ImpersonationBanner } from "@/components/admin/impersonation-banner";
+import { BrandingProvider, useBranding } from "@/components/branding-provider";
 
 // Auth-gated dashboard shell. Extracted from the layout so the layout
 // itself can stay a server component and export metadata (noindex) —
@@ -18,6 +19,7 @@ import { ImpersonationBanner } from "@/components/admin/impersonation-banner";
 
 function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
+  const branding = useBranding();
   const router = useRouter();
   const t = useTranslations("DashboardShell");
 
@@ -63,6 +65,20 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
               Renders nothing unless the account/role failed to resolve. */}
           <AccountAccessAlert />
           {children}
+          {!branding.hidePoweredBy && (
+            <footer className="mt-8 border-t border-border/50 pt-3 text-center text-[11px] text-muted-foreground/80 print:hidden">
+              © {new Date().getFullYear()}{" "}
+              <a
+                href="https://digivigee.com"
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold hover:underline"
+              >
+                DIGIVIGEE
+              </a>
+              . All rights reserved. · {branding.brandName || "RAASUITE API"} — WhatsApp Business API Platform · Smart Messaging. Seamless Automation.
+            </footer>
+          )}
         </main>
       </div>
     </div>
@@ -72,7 +88,9 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider>
-      <DashboardShellInner>{children}</DashboardShellInner>
+      <BrandingProvider>
+        <DashboardShellInner>{children}</DashboardShellInner>
+      </BrandingProvider>
     </AuthProvider>
   );
 }

@@ -1,4 +1,5 @@
 import type { Conversation, ConversationStatus } from "@/types";
+import { isSlaOverdue } from "@/lib/inbox/productivity";
 
 export const INBOX_FILTERS = [
   "all",
@@ -6,6 +7,7 @@ export const INBOX_FILTERS = [
   "waiting",
   "unassigned",
   "expiring",
+  "sla_overdue",
   "open",
   "pending",
   "closed",
@@ -52,6 +54,8 @@ export function applyInboxFilter(
       return conversations.filter(isAwaitingReply).sort(byOldestInbound);
     case "expiring":
       return conversations.filter((c) => isWindowClosing(c, now)).sort(byOldestInbound);
+    case "sla_overdue":
+      return conversations.filter((c) => isSlaOverdue(c, now)).sort(byOldestInbound);
     case "unassigned":
       return conversations.filter((c) => c.status === "open" && !c.assigned_agent_id);
     default:

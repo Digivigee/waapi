@@ -95,7 +95,8 @@ export async function resolveTemplateRow(
   db: SupabaseClient,
   accountId: string,
   templateName: string,
-  requestedLanguage?: string | null
+  requestedLanguage?: string | null,
+  whatsappConfigId?: string | null,
 ): Promise<ResolvedTemplate> {
   const { data } = await db
     .from('message_templates')
@@ -105,10 +106,28 @@ export async function resolveTemplateRow(
 
   // Sorted here rather than with `.order()` so the only query-builder
   // surface this helper depends on is select + eq — the same shape the
-  // callers' existing fakes implement.
-  const rows = ((Array.isArray(data) ? data : []) as { language?: string }[])
-    .slice()
-    .sort((a, b) => (a.language ?? '').localeCompare(b.language ?? ''));
+  // callers' existing fakes implement. Prefer rows matching whatsappConfigId
+  // when supplied, then unscoped (null) legacy rows, then others.
+  const allRows = (
+    (Array.isArray(data) ? data : []) as {
+      language?: string;
+      whatsapp_config_id?: string | null;
+    }[]
+  ).slice();
+
+  const rows = allRows.sort((a, b) => {
+    if (whatsappConfigId) {
+      const rank = (r: { whatsapp_config_id?: string | null }) =>
+        r.whatsapp_config_id === whatsappConfigId
+          ? 0
+          : r.whatsapp_config_id == null
+            ? 1
+            : 2;
+      const diff = rank(a) - rank(b);
+      if (diff !== 0) return diff;
+    }
+    return (a.language ?? '').localeCompare(b.language ?? '');
+  });
   const fallbackLanguage = requestedLanguage || 'en_US';
 
   if (rows.length === 0) {

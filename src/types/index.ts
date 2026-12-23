@@ -124,6 +124,18 @@ export interface Contact {
   /** Hydrated by queries that embed `contact_tags(tags(*))` (e.g. the
    *  Inbox conversation list, for tag filtering). Absent otherwise. */
   tags?: Tag[];
+  /** Phase 4: synced lead scoring (migration 067). */
+  lead_score?: number | null;
+  lead_temperature?: 'hot' | 'warm' | 'cold' | null;
+  lead_scored_at?: string | null;
+  /** Phase 6: CTWA ads referral tracking (migration 069). */
+  lead_source?: string | null;
+  ctwa_clid?: string | null;
+  ad_source_id?: string | null;
+  ad_headline?: string | null;
+  ad_body?: string | null;
+  ad_source_url?: string | null;
+  ad_referred_at?: string | null;
 }
 
 export interface Tag {
@@ -172,6 +184,13 @@ export interface Conversation {
   id: string;
   user_id: string;
   contact_id: string;
+  whatsapp_config_id?: string | null;
+  whatsapp_config?: {
+    id: string;
+    label: string;
+    display_phone_number?: string | null;
+    phone_number_id: string;
+  } | null;
   status: ConversationStatus;
   assigned_agent_id?: string;
   last_message_text?: string;
@@ -195,13 +214,51 @@ export interface Conversation {
   ai_autoreply_disabled?: boolean;
   ai_reply_count?: number;
   ai_handoff_summary?: string | null;
+  /** Phase 2: SLA, OOO & CSAT tracking (migration 065). */
+  first_inbound_at?: string | null;
+  first_agent_reply_at?: string | null;
+  sla_due_at?: string | null;
+  sla_breached?: boolean;
+  sla_breach_notified_at?: string | null;
+  last_ooo_sent_at?: string | null;
+  csat_requested_at?: string | null;
+  csat_score?: number | null;
+  csat_comment?: string | null;
+  csat_responded_at?: string | null;
+  /** Phase 4: AI Intelligence (migration 067). */
+  ai_summary?: string | null;
+  ai_summary_next_action?: string | null;
+  ai_summary_updated_at?: string | null;
+  ai_sentiment?: 'positive' | 'neutral' | 'negative' | null;
+  lead_score?: number | null;
+  lead_temperature?: 'hot' | 'warm' | 'cold' | null;
+  lead_score_reason?: string | null;
+  lead_scored_at?: string | null;
+  /** Phase 6: CTWA ads referral tracking (migration 069). */
+  lead_source?: string | null;
+  ctwa_clid?: string | null;
+  ad_source_id?: string | null;
+  ad_headline?: string | null;
+  ad_body?: string | null;
+  ad_source_url?: string | null;
+  ad_referred_at?: string | null;
+  /** Phase 8: omnichannel routing (migration 071). */
+  channel?: 'whatsapp' | 'instagram' | 'messenger';
+  external_thread_id?: string | null;
+  external_page_id?: string | null;
 }
 
 // ============================================================
-// Notifications (migration 027)
+// Notifications (migration 027, widened in 065/066/067/069)
 // ============================================================
 
-export type NotificationType = 'conversation_assigned';
+export type NotificationType =
+  | 'conversation_assigned'
+  | 'mention'
+  | 'sla_breach'
+  | 'task_due'
+  | 'deal_created'
+  | 'digest_ready';
 
 export interface Notification {
   id: string;
@@ -235,6 +292,7 @@ export type MessageStatus = 'sending' | 'sent' | 'delivered' | 'read' | 'failed'
 export interface Message {
   id: string;
   conversation_id: string;
+  whatsapp_config_id?: string | null;
   sender_type: SenderType;
   sender_id?: string;
   content_type: ContentType;
@@ -279,6 +337,10 @@ export interface Message {
    */
   error_code?: number | null;
   error_title?: string | null;
+  /** Phase 8: Whisper voice note transcript (migration 071). */
+  transcript?: string | null;
+  transcript_status?: 'pending' | 'completed' | 'failed' | null;
+  transcribed_at?: string | null;
   error_details?: string | null;
 }
 
@@ -296,24 +358,30 @@ export interface MessageReaction {
 
 export interface WhatsAppConfig {
   id: string;
+  account_id?: string;
   user_id: string;
+  label: string;
+  display_phone_number?: string | null;
   phone_number_id: string;
-  waba_id?: string;
+  waba_id?: string | null;
   access_token: string;
-  verify_token?: string;
+  verify_token?: string | null;
   app_secret?: string | null;
+  app_id?: string | null;
+  is_default: boolean;
+  is_active: boolean;
   status: 'connected' | 'disconnected';
-  connected_at?: string;
+  connected_at?: string | null;
   /**
    * Set when POST /{phone_number_id}/register last succeeded. NULL
    * means the number was saved but never actually subscribed for
    * webhooks on Meta's side — inbound events will be silently lost.
    */
-  registered_at?: string;
+  registered_at?: string | null;
   /** Set when POST /{waba_id}/subscribed_apps last succeeded. */
-  subscribed_apps_at?: string;
+  subscribed_apps_at?: string | null;
   /** Last error from /register; cleared on success. */
-  last_registration_error?: string;
+  last_registration_error?: string | null;
   /**
    * When true (the default), the inbound webhook copies received media
    * into the `chat-media` bucket so attachments outlive Meta's ~30-day
@@ -321,6 +389,35 @@ export interface WhatsAppConfig {
    * inbound attachments expire. Migration 039.
    */
   mirror_inbound_media?: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+/**
+ * Safe public projection of `whatsapp_config` returned by API routes.
+ * Never exposes raw `access_token`, `verify_token`, or `app_secret`.
+ */
+export interface WhatsAppConfigSummary {
+  id: string;
+  label: string;
+  display_phone_number: string | null;
+  phone_number_id: string;
+  waba_id: string | null;
+  app_id: string | null;
+  is_default: boolean;
+  is_active: boolean;
+  status: 'connected' | 'disconnected';
+  registration_status: 'registered' | 'error' | 'pending';
+  connected_at: string | null;
+  registered_at: string | null;
+  subscribed_apps_at: string | null;
+  last_registration_error: string | null;
+  mirror_inbound_media: boolean;
+  has_access_token: boolean;
+  has_verify_token: boolean;
+  has_app_secret: boolean;
+  created_at: string | null;
+  updated_at: string | null;
 }
 
 // Raw Meta status enum. We persist this verbatim from Meta (sync + webhook)
@@ -351,6 +448,7 @@ export interface TemplateSampleValues {
 export interface MessageTemplate {
   id: string;
   user_id: string;
+  whatsapp_config_id?: string | null;
   name: string;
   category: 'Marketing' | 'Utility' | 'Authentication';
   language?: string;
@@ -426,6 +524,14 @@ export interface Broadcast {
   template_variables?: Record<string, unknown>;
   audience_filter?: Record<string, unknown>;
   scheduled_at?: string;
+  scheduled_for?: string | null;
+  whatsapp_config_id?: string | null;
+  ab_test_enabled?: boolean;
+  ab_split_percent?: number;
+  variant_b_template_name?: string | null;
+  variant_b_template_language?: string | null;
+  variant_b_params?: Record<string, unknown> | null;
+  ab_winner_variant?: 'A' | 'B' | null;
   status: BroadcastStatus;
   total_recipients: number;
   sent_count: number;
@@ -452,6 +558,7 @@ export interface BroadcastRecipient {
    * UI renders "Unknown" for orphaned rows.
    */
   contact_id: string | null;
+  ab_variant?: 'A' | 'B';
   status: RecipientStatus;
   sent_at?: string;
   delivered_at?: string;
@@ -647,6 +754,7 @@ export interface Automation {
    *  (migration 017 made the column NOT NULL). The engine looks up
    *  active automations by this field on inbound webhook events. */
   account_id: string;
+  whatsapp_config_id?: string | null;
   /** Original author. Used for log audit + outbound message
    *  sender-of-record, never for tenancy isolation. */
   user_id: string;

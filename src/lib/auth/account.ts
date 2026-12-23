@@ -60,7 +60,7 @@ export class ForbiddenError extends Error {
 
 export class AccountSuspendedError extends Error {
   readonly status = 403 as const;
-  constructor(message = "This workspace has been suspended. Please contact AmicGen support.") {
+  constructor(message = "This workspace has been suspended. Please contact RAASUITE API support.") {
     super(message);
     this.name = "AccountSuspendedError";
   }

@@ -6,10 +6,10 @@ import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Info } from "lucide
 export const metadata: Metadata = {
   title: "WhatsApp Setup",
   description:
-    "Step-by-step guide to connect Meta WhatsApp Business Cloud API to Wamic CRM, configure webhooks, and verify signatures.",
+    "Step-by-step guide to connect Meta WhatsApp Business Cloud API to RAASUITE API, configure webhooks, and verify signatures.",
 };
 
-const WEBHOOK_URL = "https://wamic.amicgen.com/api/whatsapp/webhook";
+const WEBHOOK_URL = "https://waba.digivigee.com/api/whatsapp/webhook";
 
 export default function WhatsAppSetupPage() {
   return (
@@ -23,14 +23,14 @@ export default function WhatsAppSetupPage() {
           WhatsApp Setup
         </h1>
         <p className="text-sm text-zinc-400">
-          Connect your official Meta WhatsApp Business Cloud API number to Wamic CRM.
+          Connect your official Meta WhatsApp Business Cloud API number to RAASUITE API.
         </p>
       </header>
 
       {/* Intro Callout */}
       <div className="rounded-xl border border-zinc-800 bg-[#0d1015] p-5 space-y-3 text-sm">
         <p>
-          Wamic talks directly to the official{" "}
+          RAASUITE API talks directly to the official{" "}
           <strong className="text-white">WhatsApp® Business Cloud API (Meta)</strong>. Each
           workspace stores its own{" "}
           <code className="rounded bg-zinc-800 px-1.5 py-0.5 text-emerald-300 font-mono text-xs">
@@ -49,10 +49,12 @@ export default function WhatsAppSetupPage() {
         <div className="flex items-start gap-2.5 rounded-lg border border-emerald-500/20 bg-emerald-950/20 p-3.5 text-xs text-emerald-200">
           <Info className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
           <p>
-            <strong>One WhatsApp number = one Wamic workspace.</strong> Each{" "}
-            <code className="font-mono">phone_number_id</code> maps to a single workspace
-            (enforced at the API &amp; database layer). To let multiple team members handle
-            the same inbox, invite them under <strong>Settings → Team</strong>.
+            <strong>Unlimited WhatsApp numbers per workspace.</strong> Each{" "}
+            <code className="font-mono">phone_number_id</code> is globally unique and maps
+            to a single workspace (enforced at the API &amp; database layer), while a
+            single workspace can connect multiple WhatsApp numbers and WABAs. To let
+            multiple team members handle the inbox, invite them under{" "}
+            <strong>Settings → Team</strong>.
           </p>
         </div>
       </div>
@@ -66,7 +68,7 @@ export default function WhatsAppSetupPage() {
           <a href="#prerequisites" className="hover:underline">1. Prerequisites</a>
           <a href="#create-app" className="hover:underline">2. Create Meta App</a>
           <a href="#collect-ids" className="hover:underline">3. Collect IDs &amp; Token</a>
-          <a href="#connect-app" className="hover:underline">4. Connect in Wamic</a>
+          <a href="#connect-app" className="hover:underline">4. Connect in RAASUITE API</a>
           <a href="#configure-webhook" className="hover:underline">5. Configure Webhook</a>
           <a href="#subscribe-events" className="hover:underline">Subscribe to Events</a>
           <a href="#signature" className="hover:underline">6. Signature Verification</a>
@@ -133,7 +135,7 @@ export default function WhatsAppSetupPage() {
             <thead className="border-b border-zinc-800 bg-zinc-900/70 text-xs uppercase text-zinc-400">
               <tr>
                 <th className="px-4 py-3">Meta Value</th>
-                <th className="px-4 py-3">Goes Into (Wamic Settings)</th>
+                <th className="px-4 py-3">Goes Into (RAASUITE API Settings)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/70">
@@ -173,7 +175,7 @@ export default function WhatsAppSetupPage() {
               Open <strong>Meta Business Settings → Users → System users → Add</strong>.
             </li>
             <li>
-              Name it <code className="font-mono text-amber-200">wamic-system-user</code>{" "}
+              Name it <code className="font-mono text-amber-200">raas-api-system-user</code>{" "}
               and set role to <strong>Admin</strong>.
             </li>
             <li>
@@ -194,10 +196,10 @@ export default function WhatsAppSetupPage() {
 
       {/* Step 4 */}
       <section id="connect-app" className="space-y-3 scroll-mt-24">
-        <h2 className="text-xl font-bold text-white">4. Connect it inside Wamic</h2>
+        <h2 className="text-xl font-bold text-white">4. Connect it inside RAASUITE API</h2>
         <ol className="space-y-2 text-sm list-decimal pl-5 text-zinc-300">
           <li>
-            Sign in to your Wamic workspace and go to{" "}
+            Sign in to your RAASUITE API workspace and go to{" "}
             <strong>Settings → WhatsApp</strong>.
           </li>
           <li>
@@ -208,16 +210,16 @@ export default function WhatsAppSetupPage() {
             <strong>Meta App Secret (if using your own Meta App):</strong> Copy your{" "}
             <strong>App Secret</strong> from{" "}
             <strong>Meta for Developers → App Settings → Basic</strong> and paste it into
-            the <strong>Meta App Secret</strong> field. Wamic encrypts it per workspace so
+            the <strong>Meta App Secret</strong> field. RAASUITE API encrypts it per workspace so
             incoming webhooks are verified automatically — no server env edits needed.
           </li>
           <li>
             Enter any custom <strong>Verify Token</strong> (for example:{" "}
-            <code className="font-mono text-emerald-300">wamic_verify_my_secret_123</code>
+            <code className="font-mono text-emerald-300">raas_verify_my_secret_123</code>
             ) — you will paste this exact string into Meta in the next step.
           </li>
           <li>
-            Click <strong>Save Configuration</strong>. Wamic encrypts your tokens with{" "}
+            Click <strong>Save Configuration</strong>. RAASUITE API encrypts your tokens with{" "}
             <code className="font-mono text-xs">AES-256-GCM</code> before storing them.
           </li>
         </ol>
@@ -307,7 +309,7 @@ export default function WhatsAppSetupPage() {
         <p className="text-sm text-zinc-300">
           Every inbound webhook from Meta is signed with an{" "}
           <code className="font-mono text-xs text-emerald-300">X-Hub-Signature-256</code>{" "}
-          HMAC header. Wamic verifies this signature on every request and rejects
+          HMAC header. RAASUITE API verifies this signature on every request and rejects
           unverified payloads with <code className="font-mono text-xs">401</code>.
         </p>
         <CodeBlock
@@ -316,7 +318,7 @@ export default function WhatsAppSetupPage() {
           code={`# Find this in Meta for Developers -> App Settings -> Basic -> App Secret
 META_APP_SECRET=your_meta_app_secret_here
 
-# Hosting multiple Meta Apps on one Wamic instance? Separate secrets with commas:
+# Hosting multiple Meta Apps on one RAASUITE API instance? Separate secrets with commas:
 # META_APP_SECRET=secret_app_1,secret_app_2`}
         />
       </section>
@@ -330,10 +332,10 @@ META_APP_SECRET=your_meta_app_secret_here
             number (or use Meta&apos;s <strong>Send message</strong> button on API Setup).
           </li>
           <li>
-            Open <strong>Inbox</strong> in Wamic — the message should appear within 1–2
+            Open <strong>Inbox</strong> in RAASUITE API — the message should appear within 1–2
             seconds.
           </li>
-          <li>Reply from Wamic and verify it arrives on your phone.</li>
+          <li>Reply from RAASUITE API and verify it arrives on your phone.</li>
         </ol>
         <p className="text-sm text-zinc-400">
           Nothing showing up? Check the{" "}

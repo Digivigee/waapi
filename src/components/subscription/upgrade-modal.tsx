@@ -59,7 +59,7 @@ export function UpgradeModal({
           key: checkoutData.keyId,
           amount: checkoutData.amount,
           currency: checkoutData.currency,
-          name: "Wamic by AmicGen",
+          name: "RAASUITE API",
           description: `${checkoutData.planName} Plan (${billingCycle})`,
           order_id: checkoutData.orderId,
           handler: async function (response: any) {
@@ -88,7 +88,7 @@ export function UpgradeModal({
       } else {
         // Direct sandbox confirmation for instant setup & demo
         const confirmPay = confirm(
-          `[Wamic Checkout]\n\nPlan: ${plan.name} (${billingCycle})\nAmount: ₹${
+          `[RAASUITE API Checkout]\n\nPlan: ${plan.name} (${billingCycle})\nAmount: ₹${
             billingCycle === "yearly" ? plan.price_yearly : plan.price_monthly
           }\n\nProceed with activation?`
         );
@@ -138,7 +138,7 @@ export function UpgradeModal({
             Flexible SaaS Pricing
           </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-foreground dark:text-white tracking-tight">
-            Upgrade Your Wamic Plan
+            Upgrade Your RAASUITE API Plan
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground dark:text-slate-400">
             Scale your WhatsApp customer relationships with unlimited broadcasts, AI bots, and team agents.

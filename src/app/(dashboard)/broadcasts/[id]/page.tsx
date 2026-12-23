@@ -35,6 +35,8 @@ import {
   Trash2,
   PlayCircle,
   RotateCcw,
+  FlaskConical,
+  Trophy,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -43,6 +45,15 @@ import {
 } from '@/lib/broadcast-status';
 import { isBroadcastDeliveryInFlight } from '@/lib/whatsapp/broadcast-delivery-lease';
 import { useTranslations } from 'next-intl';
+import type { AbTestSummary } from '@/lib/campaigns/powerups';
+
+interface AbStatsPayload extends AbTestSummary {
+  broadcastId: string;
+  abTestEnabled: boolean;
+  splitPercent: number;
+  variantATemplate: string;
+  variantBTemplate: string | null;
+}
 
 interface StatCardProps {
   label: string;
@@ -156,6 +167,7 @@ export default function BroadcastDetailPage() {
 
   const [broadcast, setBroadcast] = useState<Broadcast | null>(null);
   const [recipients, setRecipients] = useState<BroadcastRecipient[]>([]);
+  const [abStats, setAbStats] = useState<AbStatsPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<RecipientStatus | 'all'>(
@@ -181,6 +193,17 @@ export default function BroadcastDetailPage() {
       if (bcError) throw bcError;
       setBroadcast(bc);
       setDeliveryInFlight(await isBroadcastDeliveryInFlight(supabase, broadcastId));
+
+      if (bc.ab_test_enabled) {
+        fetch(`/api/broadcasts/${broadcastId}/ab-stats`, { cache: 'no-store' })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (d?.variantA && d?.variantB) setAbStats(d as AbStatsPayload);
+          })
+          .catch(() => {});
+      } else {
+        setAbStats(null);
+      }
 
       const recs = await fetchAllPages<BroadcastRecipient>((from, to) =>
         supabase
@@ -510,6 +533,81 @@ export default function BroadcastDetailPage() {
           color="bg-red-500/10 text-red-400"
         />
       </div>
+
+      {broadcast.ab_test_enabled && abStats && (
+        <div className="rounded-xl border border-border bg-card p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <FlaskConical className="h-4 w-4 text-primary" />
+              <h3 className="text-sm font-medium text-foreground">A/B Test Results</h3>
+              <span className="text-xs text-muted-foreground">
+                ({abStats.splitPercent}% / {100 - abStats.splitPercent}% split)
+              </span>
+            </div>
+            {abStats.winner !== 'tie' ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-400">
+                <Trophy className="h-3 w-3" />
+                Winner: Variant {abStats.winner}
+              </span>
+            ) : (
+              <span className="inline-flex items-center rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">
+                Tie / Gathering data
+              </span>
+            )}
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {[
+              { label: 'Variant A', tpl: abStats.variantATemplate, stats: abStats.variantA, isWinner: abStats.winner === 'A' },
+              { label: 'Variant B', tpl: abStats.variantBTemplate ?? '—', stats: abStats.variantB, isWinner: abStats.winner === 'B' },
+            ].map(({ label, tpl, stats, isWinner }) => (
+              <div
+                key={label}
+                className={`rounded-lg border p-3 ${
+                  isWinner ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-border bg-background/40'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div>
+                    <p className="text-xs font-semibold text-foreground">{label}</p>
+                    <p className="text-xs text-muted-foreground truncate">{tpl}</p>
+                  </div>
+                  {isWinner && (
+                    <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
+                      WINNER
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <div>
+                    <p className="text-muted-foreground">Sent</p>
+                    <p className="font-semibold text-foreground">{stats.sent}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Delivered</p>
+                    <p className="font-semibold text-foreground">{stats.delivered}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Read ({stats.readRate}%)</p>
+                    <p className="font-semibold text-foreground">{stats.read}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Replied ({stats.replyRate}%)</p>
+                    <p className="font-semibold text-primary">{stats.replied}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Failed</p>
+                    <p className="font-semibold text-red-400">{stats.failed}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Assigned</p>
+                    <p className="font-semibold text-foreground">{stats.total}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <FunnelChart steps={funnelSteps} />
 

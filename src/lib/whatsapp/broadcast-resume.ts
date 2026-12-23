@@ -23,6 +23,7 @@ import { DELIVERY_LOCK_STALE_MS } from '@/lib/whatsapp/broadcast-delivery-lease'
 import { chunk } from '@/lib/supabase/paged-query';
 import { decrypt } from '@/lib/whatsapp/encryption';
 import { resolveTemplateRow } from '@/lib/whatsapp/template-body';
+import { resolveWhatsAppConfig } from '@/lib/whatsapp/resolve-config';
 import { sanitizePhoneForMeta, isValidE164 } from '@/lib/whatsapp/phone-utils';
 
 /** Which recipients a resume pass picks up. */
@@ -144,7 +145,7 @@ export async function planBroadcastResume(
 ): Promise<ResumePlan> {
   const { data: broadcast, error: bcError } = await db
     .from('broadcasts')
-    .select('id, template_name, template_language')
+    .select('id, template_name, template_language, whatsapp_config_id')
     .eq('id', broadcastId)
     .eq('account_id', accountId)
     .maybeSingle();
@@ -189,9 +190,6 @@ export async function planBroadcastResume(
     if (page === 0) inScopeCount = count ?? null;
     scanned += rows.length;
 
-    // A recipient whose contact has no usable phone can never send. Stamp
-    // it failed now: leaving it 'pending' would keep the broadcast in
-    // 'sending' forever, which is the very symptom being fixed.
     for (const row of rows) {
       const sanitized = sanitizePhoneForMeta(contactPhone(row) ?? '');
       if (isValidE164(sanitized)) sendable.push(row);
@@ -225,12 +223,14 @@ export async function planBroadcastResume(
     );
   }
 
-  const { data: config, error: configError } = await db
-    .from('whatsapp_config')
-    .select('*')
-    .eq('account_id', accountId)
-    .single();
-  if (configError || !config) {
+  const broadcastConfigId =
+    (broadcast as { whatsapp_config_id?: string | null }).whatsapp_config_id ?? null;
+  const config =
+    (broadcastConfigId
+      ? await resolveWhatsAppConfig(db, accountId, { configId: broadcastConfigId })
+      : null) ??
+    (await resolveWhatsAppConfig(db, accountId, { requireActive: true }));
+  if (!config) {
     throw new BroadcastError(
       'whatsapp_not_configured',
       'WhatsApp not configured. Please set up your WhatsApp integration first.',
@@ -242,7 +242,8 @@ export async function planBroadcastResume(
     db,
     accountId,
     broadcast.template_name,
-    broadcast.template_language
+    broadcast.template_language,
+    config.id,
   );
   if (resolvedTemplate.malformed) {
     throw new BroadcastError(

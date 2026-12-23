@@ -313,7 +313,7 @@ async function createStubForUnknownTemplate(p: StubParams): Promise<void> {
 
   const { data: configs, error: configError } = await supabase
     .from('whatsapp_config')
-    .select('account_id, user_id')
+    .select('id, account_id, user_id')
     .eq('waba_id', wabaId)
 
   if (configError) {
@@ -323,7 +323,7 @@ async function createStubForUnknownTemplate(p: StubParams): Promise<void> {
     )
     return
   }
-  const rows = (configs ?? []) as { account_id: string; user_id: string }[]
+  const rows = (configs ?? []) as { id?: string; account_id: string; user_id: string }[]
   if (rows.length !== 1) {
     console.warn(
       `[template-webhook] ${kind} for unknown template ${where} — ${rows.length === 0 ? 'no' : rows.length} whatsapp_config rows match that WABA id; not creating a stub. Run "Sync from Meta" for the owning account.`,
@@ -332,13 +332,10 @@ async function createStubForUnknownTemplate(p: StubParams): Promise<void> {
   }
 
   const config = rows[0]
-  // account_id is tenancy; user_id is the NOT NULL audit FK — the
-  // config owner, same convention the webhook uses for inbound writes.
-  // `category` and `status` fall back to their column defaults unless
-  // the event supplied them (status events do, quality events don't).
   const stub = {
     account_id: config.account_id,
     user_id: config.user_id,
+    ...(config.id ? { whatsapp_config_id: config.id } : {}),
     meta_template_id: metaTemplateId,
     name,
     language: p.language || DEFAULT_TEMPLATE_LANGUAGE,

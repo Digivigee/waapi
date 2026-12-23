@@ -5,6 +5,8 @@ import { sendTextMessage, MetaApiError } from "@/lib/whatsapp/meta-api";
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from "@/lib/rate-limit";
 import { normalizePhone } from "@/lib/whatsapp/phone-utils";
 
+import { resolveWhatsAppConfig } from "@/lib/whatsapp/resolve-config";
+
 export async function POST(request: NextRequest) {
   try {
     const { supabase, accountId, userId } = await requireRole("admin");
@@ -13,7 +15,7 @@ export async function POST(request: NextRequest) {
     if (!limit.success) return rateLimitResponse(limit);
 
     const body = await request.json().catch(() => ({}));
-    const { recipientPhone } = body;
+    const { recipientPhone, configId, whatsapp_config_id } = body;
 
     if (!recipientPhone || typeof recipientPhone !== "string") {
       return NextResponse.json(
@@ -30,13 +32,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data: config, error: configErr } = await supabase
-      .from("whatsapp_config")
-      .select("phone_number_id, access_token, status")
-      .eq("account_id", accountId)
-      .maybeSingle();
+    const targetConfigId =
+      typeof configId === "string" && configId.trim()
+        ? configId.trim()
+        : typeof whatsapp_config_id === "string" && whatsapp_config_id.trim()
+          ? whatsapp_config_id.trim()
+          : null;
 
-    if (configErr || !config || !config.phone_number_id || !config.access_token) {
+    const config = await resolveWhatsAppConfig(supabase, accountId, {
+      configId: targetConfigId,
+    });
+
+    if (!config || !config.phone_number_id || !config.access_token) {
       return NextResponse.json(
         { error: "WhatsApp credentials not configured yet. Please enter and save Phone Number ID and Access Token first." },
         { status: 400 }
@@ -49,7 +56,7 @@ export async function POST(request: NextRequest) {
       timeStyle: "short",
     });
 
-    const testText = `👋 Hello from Wamic (by AmicGen)!\n\nYour WhatsApp Cloud API BYOW connection is active and working properly.\n\nTime: ${timestamp}\nStatus: Verified ✅`;
+    const testText = `👋 Hello from RAASUITE API (by DIGIVIGEE)!\n\nYour WhatsApp Cloud API BYOW connection is active and working properly.\n\nTime: ${timestamp}\nStatus: Verified ✅`;
 
     try {
       const result = await sendTextMessage({

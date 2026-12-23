@@ -44,9 +44,17 @@ export async function assertCanConnectWhatsApp(accountId: string): Promise<void>
   if (!usage) return;
 
   const { maxWhatsApp, currentWhatsApp } = usage.limits;
-  if (maxWhatsApp !== -1 && currentWhatsApp >= maxWhatsApp) {
+  // NULL, undefined, or -1 means Unlimited. Only enforce positive integer caps.
+  if (
+    maxWhatsApp === null ||
+    maxWhatsApp === undefined ||
+    maxWhatsApp < 0
+  ) {
+    return;
+  }
+  if (maxWhatsApp > 0 && currentWhatsApp >= maxWhatsApp) {
     throw new PlanLimitExceededError(
-      `Your current plan (${usage.planName}) is limited to ${maxWhatsApp} WhatsApp number. Upgrade to connect additional numbers.`
+      `Your current plan (${usage.planName}) is limited to ${maxWhatsApp} WhatsApp number${maxWhatsApp === 1 ? "" : "s"}. Upgrade to connect additional numbers.`
     );
   }
 }

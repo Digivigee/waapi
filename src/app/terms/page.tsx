@@ -7,7 +7,7 @@ import { ArrowLeft, FileText, CheckCircle2, AlertTriangle, Scale } from "lucide-
 export const metadata: Metadata = {
   title: "Terms of Service",
   description:
-    "Terms of Service for Wamic CRM by AmicGen Inc. Read the terms governing use of our platform.",
+    "Terms of Service for RAASUITE API. Read the terms governing use of our platform.",
   robots: {
     index: true,
     follow: true,
@@ -50,7 +50,7 @@ export default function TermsOfServicePage() {
             Terms of Service
           </h1>
           <p className="mt-3 text-muted-foreground">
-            Wamic CRM by AmicGen Inc. — Last Updated: {lastUpdated}
+            RAASUITE API — Last Updated: {lastUpdated}
           </p>
         </div>
       </section>
@@ -67,8 +67,8 @@ export default function TermsOfServicePage() {
               Acceptance of Terms
             </h2>
             <p>
-              By accessing, registering for, or using <strong>Wamic CRM</strong> (&ldquo;Service,&rdquo; &ldquo;Application,&rdquo; or &ldquo;Platform&rdquo;), 
-              operated by <strong>AmicGen Inc.</strong> (&ldquo;Company,&rdquo; &ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;), you agree to be bound by these 
+              By accessing, registering for, or using <strong>RAASUITE API</strong> (&ldquo;Service,&rdquo; &ldquo;Application,&rdquo; or &ldquo;Platform&rdquo;), 
+              operated by <strong>RAASUITE API</strong> (&ldquo;Company,&rdquo; &ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;), you agree to be bound by these 
               Terms of Service (&ldquo;Terms&rdquo;). If you are using the Service on behalf of an entity or organization, you represent and warrant that you have full authority to bind that entity to these Terms.
             </p>
             <p>
@@ -85,7 +85,7 @@ export default function TermsOfServicePage() {
               Description of Service
             </h2>
             <p>
-              Wamic CRM is an AI-powered customer relationship management platform built for businesses to connect, manage, and automate communications through the official Meta WhatsApp Business Cloud API.
+              RAASUITE API is an AI-powered customer relationship management platform built for businesses to connect, manage, and automate communications through the official Meta WhatsApp Business Cloud API.
             </p>
             <p>
               Features include unified shared team inboxes, automated interactive message flows, bulk template broadcast campaigns, customer contact management, team role assignments, pipeline deal tracking, and AI-assisted conversational workflows.
@@ -108,7 +108,7 @@ export default function TermsOfServicePage() {
                 <strong className="text-foreground">Credential Confidentiality:</strong> You are solely responsible for maintaining the confidentiality of your login credentials and for all activities that occur under your account.
               </li>
               <li>
-                <strong className="text-foreground">Notification:</strong> You must promptly notify us at <strong className="text-foreground">amicgen.com@gmail.com</strong> if you discover or suspect any unauthorized access or security breach of your account.
+                <strong className="text-foreground">Notification:</strong> You must promptly notify us at <strong className="text-foreground">support@digivigee.com</strong> if you discover or suspect any unauthorized access or security breach of your account.
               </li>
             </ul>
           </section>
@@ -122,7 +122,7 @@ export default function TermsOfServicePage() {
               Meta / WhatsApp Policy Compliance
             </h2>
             <p>
-              Users connecting their WhatsApp Business Account (WABA) to Wamic CRM must strictly comply with all Meta policies, including the{' '}
+              Users connecting their WhatsApp Business Account (WABA) to RAASUITE API must strictly comply with all Meta policies, including the{' '}
               <a
                 href="https://www.whatsapp.com/legal/business-policy/"
                 target="_blank"
@@ -147,7 +147,7 @@ export default function TermsOfServicePage() {
                 <span>Strict Spam &amp; Opt-In Requirements</span>
               </div>
               <p className="text-xs text-muted-foreground">
-                You must obtain verified opt-in consent from all recipients before transmitting WhatsApp messages. Sending unsolicited commercial spam, harassing messages, or engaging in banned commercial activities via Wamic CRM will result in immediate termination of your account without refund.
+                You must obtain verified opt-in consent from all recipients before transmitting WhatsApp messages. Sending unsolicited commercial spam, harassing messages, or engaging in banned commercial activities via RAASUITE API will result in immediate termination of your account without refund.
               </p>
             </div>
           </section>
@@ -182,7 +182,7 @@ export default function TermsOfServicePage() {
               Intellectual Property Rights
             </h2>
             <p>
-              The Service, including its software, UI design, trademarks, logos, code, documentation, and algorithms, is the exclusive property of <strong>AmicGen Inc.</strong> and its licensors.
+              The Service, including its software, UI design, trademarks, logos, code, documentation, and algorithms, is the exclusive property of <strong>RAASUITE API</strong> and its licensors.
             </p>
             <p>
               You retain all ownership rights to the customer data, contacts, and message content that you upload or transmit through your account.
@@ -214,7 +214,7 @@ export default function TermsOfServicePage() {
               THE SERVICE IS PROVIDED ON AN &ldquo;AS IS&rdquo; AND &ldquo;AS AVAILABLE&rdquo; BASIS WITHOUT WARRANTIES OF ANY KIND, WHETHER EXPRESS OR IMPLIED.
             </p>
             <p>
-              TO THE MAXIMUM EXTENT PERMITTED BY LAW, AMICGEN INC. SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, INCLUDING LOSS OF PROFITS, DATA, USE, OR GOODWILL, ARISING FROM YOUR ACCESS TO OR USE OF THE SERVICE, OR THIRD-PARTY OUTAGES (INCLUDING META PLATFORMS OR SUPABASE SERVICE INTERRUPTIONS).
+              TO THE MAXIMUM EXTENT PERMITTED BY LAW, RAASUITE API SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, INCLUDING LOSS OF PROFITS, DATA, USE, OR GOODWILL, ARISING FROM YOUR ACCESS TO OR USE OF THE SERVICE, OR THIRD-PARTY OUTAGES (INCLUDING META PLATFORMS OR SUPABASE SERVICE INTERRUPTIONS).
             </p>
           </section>
 
@@ -243,9 +243,9 @@ export default function TermsOfServicePage() {
               For legal inquiries, dispute notices, or questions about these Terms, please contact:
             </p>
             <div className="rounded-lg border border-border bg-card p-5 space-y-2">
-              <p className="font-semibold text-foreground">AmicGen Inc. — Legal &amp; Compliance Team</p>
-              <p>Email: <a href="mailto:amicgen.com@gmail.com" className="text-primary hover:underline">amicgen.com@gmail.com</a></p>
-              <p>Website: <a href="https://wamic.amicgen.com" className="text-primary hover:underline">https://wamic.amicgen.com</a></p>
+              <p className="font-semibold text-foreground">RAASUITE API — Legal &amp; Compliance Team</p>
+              <p>Email: <a href="mailto:support@digivigee.com" className="text-primary hover:underline">support@digivigee.com</a></p>
+              <p>Website: <a href="https://waba.digivigee.com" className="text-primary hover:underline">https://waba.digivigee.com</a></p>
             </div>
           </section>
         </div>
@@ -254,7 +254,7 @@ export default function TermsOfServicePage() {
       {/* Footer */}
       <footer className="border-t border-border bg-card/50 py-8 px-6 text-center text-xs text-muted-foreground">
         <div className="mx-auto flex max-w-4xl flex-col items-center justify-between gap-4 sm:flex-row">
-          <p>© {new Date().getFullYear()} AmicGen Inc. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} RAASUITE API. All rights reserved.</p>
           <div className="flex gap-4">
             <Link href="/privacy" className="hover:underline">
               Privacy Policy

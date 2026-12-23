@@ -58,13 +58,13 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             <Logo variant="symbol" size="sm" className="transition group-hover:scale-105" />
             <div className="flex flex-col">
               <span className="text-sm font-bold tracking-tight text-white flex items-center gap-2">
-                Wamic
+                RAASUITE API
                 <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
                   Super Admin
                 </span>
               </span>
               <span className="text-[10px] text-slate-400 font-medium tracking-wide">
-                AmicGen Cloud Engine
+                RAASUITE API Cloud Engine
               </span>
             </div>
           </Link>
@@ -99,7 +99,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-[11px] font-medium text-slate-300 shadow-sm">
             <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
             <Globe className="h-3 w-3 text-slate-400" />
-            <span className="font-mono text-emerald-300 font-semibold">wamic.amicgen.com</span>
+            <span className="font-mono text-emerald-300 font-semibold">waba.digivigee.com</span>
           </div>
 
           <Link

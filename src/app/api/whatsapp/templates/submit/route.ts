@@ -7,6 +7,7 @@ import {
   toErrorResponse,
 } from '@/lib/auth/account'
 import { decrypt } from '@/lib/whatsapp/encryption'
+import { resolveWhatsAppConfig } from '@/lib/whatsapp/resolve-config'
 import { submitMessageTemplate } from '@/lib/whatsapp/meta-api'
 import {
   validateTemplatePayload,
@@ -27,13 +28,12 @@ function buildTemplateRow(
     status: 'DRAFT' | string
     metaTemplateId: string | null
     submissionError: string | null
+    whatsappConfigId?: string | null
   },
 ) {
   return {
-    // Account tenancy — required NOT NULL on message_templates as
-    // of migration 017. Without this an INSERT throws on the
-    // not-null constraint.
     account_id: accountId,
+    ...(extras.whatsappConfigId ? { whatsapp_config_id: extras.whatsappConfigId } : {}),
     name: payload.name,
     category: payload.category,
     language: payload.language,
@@ -48,9 +48,7 @@ function buildTemplateRow(
     status: extras.status,
     meta_template_id: extras.metaTemplateId,
     submission_error: extras.submissionError,
-    // Clear stale rejection_reason whenever we re-submit; the
-    // webhook will set it again if Meta still rejects.
-    rejection_reason: extras.submissionError ? null : null,
+    rejection_reason: null,
     last_submitted_at: new Date().toISOString(),
   }
 }
@@ -69,14 +67,18 @@ async function findExistingTemplate(
   supabase: SupabaseClient,
   accountId: string,
   payload: TemplatePayload,
+  whatsappConfigId: string | null,
 ) {
-  return supabase
+  let query = supabase
     .from('message_templates')
     .select('id, status, meta_template_id')
     .eq('account_id', accountId)
     .eq('name', payload.name)
     .eq('language', payload.language)
-    .maybeSingle<ExistingTemplate>()
+  if (whatsappConfigId) {
+    query = query.eq('whatsapp_config_id', whatsappConfigId)
+  }
+  return query.maybeSingle<ExistingTemplate>()
 }
 
 async function saveTemplateRow(
@@ -102,47 +104,33 @@ async function saveTemplateRow(
     .single()
 }
 
-/**
- * Submit a template to Meta for approval AND persist it locally.
- *
- * Auth → fetch whatsapp_config → validate → (DRY_RUN short-circuit) →
- * POST to Meta → insert the local row, or update the caller's own
- * unsubmitted DRAFT, with
- * status, meta_template_id, sample_values, last_submitted_at.
- *
- * When WHATSAPP_TEMPLATES_DRY_RUN=true, we skip the network call and
- * insert a row with a synthetic `dry-run-<uuid>` meta_template_id so
- * CI / local dev can exercise the full UI without a real Meta App.
- *
- * On the Meta side this is a one-way trip — a row can only be
- * submitted; editing or deleting requires hsm_id and lives in PR 4.
- */
 export async function POST(request: Request) {
   try {
-    // Message templates are settings-class data: `canEditSettings` and the
-    // message_templates_insert/update RLS policies (migration 017) both
-    // require 'admin'. Resolving account_id off the profile only proved
-    // membership, so a viewer or agent could push a template to Meta for
-    // approval — an external side effect RLS can't roll back — before the
-    // local upsert was refused.
     const { supabase, accountId, userId } = await requireRole('admin')
 
     const limit = checkRateLimit(`whatsapp-admin:${userId}`, RATE_LIMITS.whatsappAdmin)
     if (!limit.success) return rateLimitResponse(limit)
 
-    let payload: TemplatePayload
+    let payload: TemplatePayload & { whatsapp_config_id?: string | null; configId?: string | null }
     try {
-      payload = (await request.json()) as TemplatePayload
+      payload = (await request.json()) as TemplatePayload & {
+        whatsapp_config_id?: string | null
+        configId?: string | null
+      }
     } catch {
       return NextResponse.json({ error: t('templates.invalidJsonBody') }, { status: 400 })
     }
 
+    const requestedConfigId =
+      typeof payload.whatsapp_config_id === 'string' && payload.whatsapp_config_id.trim()
+        ? payload.whatsapp_config_id.trim()
+        : typeof payload.configId === 'string' && payload.configId.trim()
+          ? payload.configId.trim()
+          : null
+
     if (payload.category === 'Authentication') {
       return NextResponse.json(
-        {
-          error:
-            t('templates.authNotSupported'),
-        },
+        { error: t('templates.authNotSupported') },
         { status: 400 },
       )
     }
@@ -160,6 +148,7 @@ export async function POST(request: Request) {
       supabase,
       accountId,
       payload,
+      requestedConfigId,
     )
     if (existingErr) {
       return NextResponse.json({ error: t('templates.submitFailed') }, { status: 500 })
@@ -184,44 +173,37 @@ export async function POST(request: Request) {
 
     let metaTemplateId: string
     let metaStatus: string
+    let resolvedConfigId: string | null = requestedConfigId
 
     if (dryRun) {
       metaTemplateId = `dry-run-${crypto.randomUUID()}`
       metaStatus = 'PENDING'
     } else {
-      const { data: config, error: configError } = await supabase
-        .from('whatsapp_config')
-        .select('*')
-        .eq('account_id', accountId)
-        .single()
-      if (configError || !config) {
+      const config = await resolveWhatsAppConfig(supabase, accountId, {
+        configId: requestedConfigId,
+      })
+      if (!config) {
         return NextResponse.json(
           {
-            error:
-              t('common.whatsappNotConfiguredConnect'),
+            error: requestedConfigId
+              ? 'Specified WhatsApp number not found in this account.'
+              : t('common.whatsappNotConfiguredConnect'),
           },
           { status: 400 },
         )
       }
       if (!config.waba_id) {
         return NextResponse.json(
-          {
-            error:
-              t('common.wabaIdMissing'),
-          },
+          { error: t('common.wabaIdMissing') },
           { status: 400 },
         )
       }
+      resolvedConfigId = config.id
 
       const accessToken = decrypt(config.access_token)
 
-      // Media headers (image/video/document) need a Resumable-Upload
-      // handle (Meta rejects a plain URL at creation). Derive it from
-      // header_media_url before building the payload. Surfaces a 400 with
-      // an actionable message (missing META_APP_ID, unreachable URL,
-      // wrong type/size).
       try {
-        await ensureMediaHeaderHandle(payload, accessToken)
+        await ensureMediaHeaderHandle(payload, accessToken, config.app_id)
       } catch (e) {
         return NextResponse.json(
           { error: e instanceof Error ? e.message : t('templates.headerUploadFailed') },
@@ -240,8 +222,6 @@ export async function POST(request: Request) {
         metaStatus = meta.status
       } catch (e) {
         const message = e instanceof Error ? e.message : t('templates.metaSubmitFailed')
-        // Persist the failure so the user can retry; row stays DRAFT
-        // until they fix and re-submit.
         await saveTemplateRow(
           supabase,
           existingDraftId,
@@ -250,15 +230,12 @@ export async function POST(request: Request) {
             status: 'DRAFT',
             metaTemplateId: null,
             submissionError: message,
+            whatsappConfigId: resolvedConfigId,
           }),
         )
         const isRateLimit = /\b429\b/.test(message)
         return NextResponse.json(
-          {
-            error: isRateLimit
-              ? t('templates.rateLimit')
-              : message,
-          },
+          { error: isRateLimit ? t('templates.rateLimit') : message },
           { status: isRateLimit ? 429 : 502 },
         )
       }
@@ -272,6 +249,7 @@ export async function POST(request: Request) {
         status: normalizeStatus(metaStatus),
         metaTemplateId,
         submissionError: null,
+        whatsappConfigId: resolvedConfigId,
       }),
     )
 

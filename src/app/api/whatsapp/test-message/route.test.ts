@@ -20,16 +20,22 @@ vi.mock('@/lib/auth/account', () => ({
       userId: 'user-1',
       role: hoisted.role,
       supabase: {
-        from: (table: string) => ({
-          select: () => ({
-            eq: () => ({
-              maybeSingle: async () => ({
-                data: hoisted.mockConfig,
+        from: () => {
+          const chain: Record<string, unknown> = {
+            select: () => chain,
+            eq: () => chain,
+            maybeSingle: async () => ({
+              data: hoisted.mockConfig,
+              error: null,
+            }),
+            then: (resolve: (v: { data: unknown[]; error: null }) => unknown) =>
+              resolve({
+                data: hoisted.mockConfig ? [hoisted.mockConfig] : [],
                 error: null,
               }),
-            }),
-          }),
-        }),
+          };
+          return chain;
+        },
       },
     };
   },

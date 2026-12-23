@@ -29,6 +29,7 @@ export default function NewBroadcastPage() {
 
   const [currentStep, setCurrentStep] = useState(0);
   const [template, setTemplate] = useState<MessageTemplate | null>(null);
+  const [whatsappConfigId, setWhatsappConfigId] = useState<string | null>(null);
   const [audience, setAudience] = useState<{
     type: 'all' | 'tags' | 'custom_field' | 'csv';
     tagIds?: string[];
@@ -45,14 +46,24 @@ export default function NewBroadcastPage() {
   >({});
   const [headerMediaUrl, setHeaderMediaUrl] = useState('');
   const [name, setName] = useState('');
+  const [scheduledFor, setScheduledFor] = useState('');
+  const [abTestEnabled, setAbTestEnabled] = useState(false);
+  const [abSplitPercent, setAbSplitPercent] = useState(50);
+  const [variantBTemplate, setVariantBTemplate] = useState<MessageTemplate | null>(null);
 
   async function handleSend() {
     if (!template) return;
 
     try {
+      const scheduledIso =
+        scheduledFor && new Date(scheduledFor).getTime() > Date.now()
+          ? new Date(scheduledFor).toISOString()
+          : null;
+
       const { broadcastId, interruption } = await createAndSendBroadcast({
         name,
         template,
+        whatsappConfigId,
         audience: {
           type: audience.type,
           tagIds: audience.tagIds,
@@ -62,28 +73,24 @@ export default function NewBroadcastPage() {
         },
         variables,
         headerMediaUrl,
+        scheduledFor: scheduledIso,
+        abTestEnabled,
+        abSplitPercent,
+        variantBTemplate: abTestEnabled ? variantBTemplate : null,
       });
+      if (scheduledIso) {
+        toast.success(`Broadcast scheduled for ${new Date(scheduledIso).toLocaleString()}`);
+      }
       if (interruption === 'lease_lost') toast.warning(t('toastSendTakenOver'));
       if (interruption === 'lease_error') toast.error(t('toastSendInterrupted'));
       router.push(`/broadcasts/${broadcastId}`);
     } catch (err) {
-      // Previously swallowed with console.error — the wizard would
-      // just no-op, leaving the user confused. Surface the reason.
       const message = err instanceof Error ? err.message : t('broadcastFailed');
       console.error('Broadcast failed:', err);
       toast.error(message);
     }
   }
 
-  /**
-   * Writes a draft broadcast row — no recipients, no sending. The user
-   * can revisit it via the list page to finish the flow later. We
-   * don't persist the in-progress audience/variable config here
-   * because the current schema doesn't carry it past `audience_filter`
-   * and `template_variables`; those are enough for the user to
-   * recognize the draft but not to exactly round-trip into the wizard.
-   * A full resume-draft UX is a future polish.
-   */
   async function handleSaveDraft() {
     if (!template || !name.trim()) {
       toast.error(t('toastGiveName'));
@@ -106,6 +113,7 @@ export default function NewBroadcastPage() {
     const { error } = await supabase.from('broadcasts').insert({
       user_id: user.id,
       account_id: accountId,
+      ...(whatsappConfigId ? { whatsapp_config_id: whatsappConfigId } : {}),
       name: name.trim(),
       template_name: template.name,
       template_language: template.language ?? 'en_US',
@@ -194,6 +202,13 @@ export default function NewBroadcastPage() {
             <Step1ChooseTemplate
               selectedTemplate={template}
               onSelect={setTemplate}
+              selectedConfigId={whatsappConfigId}
+              onSelectConfigId={(id) => {
+                setWhatsappConfigId(id);
+                if (template && template.whatsapp_config_id && id && template.whatsapp_config_id !== id) {
+                  setTemplate(null);
+                }
+              }}
               onNext={() => setCurrentStep(1)}
               onBack={() => router.push('/broadcasts')}
             />
@@ -223,6 +238,15 @@ export default function NewBroadcastPage() {
               onNameChange={setName}
               template={template}
               audience={audience}
+              whatsappConfigId={whatsappConfigId}
+              scheduledFor={scheduledFor}
+              onScheduledForChange={setScheduledFor}
+              abTestEnabled={abTestEnabled}
+              onAbTestEnabledChange={setAbTestEnabled}
+              abSplitPercent={abSplitPercent}
+              onAbSplitPercentChange={setAbSplitPercent}
+              variantBTemplate={variantBTemplate}
+              onVariantBTemplateChange={setVariantBTemplate}
               onSend={handleSend}
               onSaveDraft={handleSaveDraft}
               onBack={() => setCurrentStep(2)}

@@ -112,7 +112,7 @@ export default function AdminOverviewPage() {
             <div className="flex items-center gap-2.5">
               <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
               <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
-                AmicGen Super Control Plane
+                RAASUITE API Super Control Plane
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
@@ -269,7 +269,7 @@ export default function AdminOverviewPage() {
             <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">
               Production Host
             </span>
-            <span className="text-xs font-semibold font-mono text-emerald-300">wamic.amicgen.com</span>
+            <span className="text-xs font-semibold font-mono text-emerald-300">waba.digivigee.com</span>
           </div>
         </div>
 
@@ -295,7 +295,7 @@ export default function AdminOverviewPage() {
               </span>
             </h2>
             <p className="text-slate-400 text-xs mt-0.5">
-              Live businesses currently registered on Wamic CRM
+              Live businesses currently registered on RAASUITE API
             </p>
           </div>
           <Link

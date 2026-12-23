@@ -26,6 +26,7 @@ import {
   isRecipientNotAllowedError,
 } from '@/lib/whatsapp/phone-utils';
 import { resolveTemplateRow } from '@/lib/whatsapp/template-body';
+import { resolveWhatsAppConfig } from '@/lib/whatsapp/resolve-config';
 import type { MessageTemplate } from '@/types';
 import { findOrCreateContact } from '@/lib/api/v1/contacts';
 
@@ -52,6 +53,7 @@ export interface CreateBroadcastParams {
   name?: string | null;
   templateName: string;
   templateLanguage?: string | null;
+  whatsappConfigId?: string | null;
   recipients: BroadcastRecipientInput[];
 }
 
@@ -79,19 +81,13 @@ export interface CreatedBroadcastPlan extends BroadcastPlan {
 
 const MAX_RECIPIENTS = 1000;
 
-/**
- * Validate + persist a broadcast, resolving each recipient to a
- * contact. Returns a plan for {@link deliverBroadcast}. Throws
- * {@link BroadcastError} on bad input / missing config / a malformed
- * template / a DB failure — nothing is sent in this phase.
- */
 export async function createBroadcast(
   db: SupabaseClient,
   accountId: string,
   auditUserId: string,
   params: CreateBroadcastParams
 ): Promise<CreatedBroadcastPlan> {
-  const { name, templateName, recipients } = params;
+  const { name, templateName, recipients, whatsappConfigId } = params;
 
   if (!templateName) {
     throw new BroadcastError('bad_request', "'template_name' is required", 400);
@@ -111,29 +107,27 @@ export async function createBroadcast(
     );
   }
 
-  // Config (fail fast + provides the audit trail owner already resolved
-  // by the caller). Meta send needs phone_number_id + decrypted token.
-  const { data: config, error: configError } = await db
-    .from('whatsapp_config')
-    .select('*')
-    .eq('account_id', accountId)
-    .single();
-  if (configError || !config) {
+  const config = await resolveWhatsAppConfig(db, accountId, {
+    configId: whatsappConfigId ?? null,
+    requireActive: !whatsappConfigId,
+  });
+  if (!config) {
     throw new BroadcastError(
       'whatsapp_not_configured',
-      'WhatsApp not configured. Please set up your WhatsApp integration first.',
+      whatsappConfigId
+        ? 'Specified WhatsApp number not found in this account.'
+        : 'WhatsApp not configured. Please set up your WhatsApp integration first.',
       400
     );
   }
   const accessToken = decrypt(config.access_token);
 
-  // Template row (once) for header/button components; guard a
-  // malformed local row rather than N identical opaque failures.
   const resolvedTemplate = await resolveTemplateRow(
     db,
     accountId,
     templateName,
-    params.templateLanguage
+    params.templateLanguage,
+    config.id,
   );
   if (resolvedTemplate.malformed) {
     throw new BroadcastError(
@@ -226,6 +220,14 @@ export async function createBroadcast(
   }
 
   const broadcastId = createdRows[0].broadcast_id as string;
+
+  // Stamp the sending WhatsApp config id onto the broadcast row so a later
+  // server-side resume uses the same sending number.
+  await db
+    .from('broadcasts')
+    .update({ whatsapp_config_id: config.id })
+    .eq('id', broadcastId)
+    .eq('account_id', accountId);
 
   // Pair each inserted recipient row back to its phone/params by
   // contact_id — unambiguous now that duplicates are collapsed.

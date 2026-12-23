@@ -6,6 +6,7 @@ import {
   toErrorResponse,
 } from '@/lib/auth/account'
 import { decrypt } from '@/lib/whatsapp/encryption'
+import { resolveWhatsAppConfig } from '@/lib/whatsapp/resolve-config'
 import {
   deleteMessageTemplate,
   editMessageTemplate,
@@ -22,34 +23,8 @@ import { getT } from '@/lib/i18n/translate'
 
 const t = getT('Api')
 
-/**
- * Per-template lifecycle endpoint.
- *
- * PATCH  — edit an existing Meta-side template (and re-submit). Used
- *          by the "Edit" action on APPROVED rows and the "Resubmit"
- *          action on REJECTED / PAUSED rows. Meta replaces components
- *          wholesale on edit and bumps status back to PENDING.
- *
- * DELETE — remove the template on Meta (when meta_template_id is set,
- *          scoped to a single language variant via hsm_id) AND drop
- *          the local row. Local-only rows skip the Meta call.
- *
- * Initial submission (DRAFT → PENDING) lives at the sibling
- * /submit endpoint — keep this route narrowly about lifecycle of
- * already-submitted templates.
- *
- * Both handlers require 'admin' (GHSA-m4fx-g6pr-hrw8): message
- * templates are settings-class data, and the Meta call happens before
- * the local mutation, so the admin-only message_templates_update /
- * _delete RLS policies were no backstop at all — a viewer or agent got
- * the remote edit or delete through and only the local write bounced.
- */
-
 const EDITABLE_STATUSES = new Set(['APPROVED', 'REJECTED', 'PAUSED'])
 
-// uuid v4 plus the looser shape Postgres gen_random_uuid emits.
-// We don't need exhaustive RFC parsing — just enough to reject
-// "../etc/passwd"-style payloads before they hit Supabase.
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -73,8 +48,6 @@ export async function PATCH(
         { status: 400 },
       )
     }
-    // Editing a template pushes a component replacement to Meta before
-    // anything is written locally, so the role has to be checked here.
     const { supabase, accountId, userId } = await requireRole('admin')
 
     const limit = checkRateLimit(`whatsapp-admin:${userId}`, RATE_LIMITS.whatsappAdmin)
@@ -87,11 +60,9 @@ export async function PATCH(
       return NextResponse.json({ error: t('templates.invalidJsonBody') }, { status: 400 })
     }
 
-    // RLS handles ownership, but we need the existing row to read
-    // meta_template_id and status — fetch explicitly.
     const { data: existing, error: lookupErr } = await supabase
       .from('message_templates')
-      .select('id, name, status, category, meta_template_id, language')
+      .select('id, name, status, category, meta_template_id, language, whatsapp_config_id')
       .eq('id', id)
       .eq('account_id', accountId)
       .maybeSingle()
@@ -101,29 +72,21 @@ export async function PATCH(
 
     if (!existing.meta_template_id) {
       return NextResponse.json(
-        {
-          error:
-            t('templates.neverSubmitted'),
-        },
+        { error: t('templates.neverSubmitted') },
         { status: 400 },
       )
     }
 
     if (!EDITABLE_STATUSES.has(existing.status)) {
       return NextResponse.json(
-        {
-          error: t('templates.statusNotEditable', { status: String(existing.status) }),
-        },
+        { error: t('templates.statusNotEditable', { status: String(existing.status) }) },
         { status: 400 },
       )
     }
 
     if (payload.category === 'Authentication') {
       return NextResponse.json(
-        {
-          error:
-            t('templates.authNotEditable'),
-        },
+        { error: t('templates.authNotEditable') },
         { status: 400 },
       )
     }
@@ -146,12 +109,13 @@ export async function PATCH(
     }
 
     if (!isDryRun()) {
-      const { data: config, error: configError } = await supabase
-        .from('whatsapp_config')
-        .select('*')
-        .eq('account_id', accountId)
-        .single()
-      if (configError || !config) {
+      const existingConfigId =
+        (existing as { whatsapp_config_id?: string | null }).whatsapp_config_id ?? null
+      const config =
+        (existingConfigId
+          ? await resolveWhatsAppConfig(supabase, accountId, { configId: existingConfigId })
+          : null) ?? (await resolveWhatsAppConfig(supabase, accountId))
+      if (!config) {
         return NextResponse.json(
           { error: t('common.whatsappNotConfiguredDot') },
           { status: 400 },
@@ -159,11 +123,8 @@ export async function PATCH(
       }
       const accessToken = decrypt(config.access_token)
 
-      // Media headers (image/video/document) need a fresh Resumable-Upload
-      // handle on every edit (Meta replaces components wholesale). Derive
-      // from header_media_url.
       try {
-        await ensureMediaHeaderHandle(payload, accessToken)
+        await ensureMediaHeaderHandle(payload, accessToken, config.app_id)
       } catch (e) {
         return NextResponse.json(
           { error: e instanceof Error ? e.message : t('templates.headerUploadFailed') },
@@ -266,7 +227,7 @@ export async function DELETE(
 
     const { data: existing, error: lookupErr } = await supabase
       .from('message_templates')
-      .select('id, name, meta_template_id')
+      .select('id, name, meta_template_id, whatsapp_config_id')
       .eq('id', id)
       .eq('account_id', accountId)
       .maybeSingle()
@@ -279,12 +240,13 @@ export async function DELETE(
       !existing.meta_template_id.startsWith('dry-run-') &&
       !isDryRun()
     ) {
-      const { data: config, error: configError } = await supabase
-        .from('whatsapp_config')
-        .select('*')
-        .eq('account_id', accountId)
-        .single()
-      if (configError || !config || !config.waba_id) {
+      const existingConfigId =
+        (existing as { whatsapp_config_id?: string | null }).whatsapp_config_id ?? null
+      const config =
+        (existingConfigId
+          ? await resolveWhatsAppConfig(supabase, accountId, { configId: existingConfigId })
+          : null) ?? (await resolveWhatsAppConfig(supabase, accountId))
+      if (!config || !config.waba_id) {
         return NextResponse.json(
           { error: t('templates.notConfiguredDelete') },
           { status: 400 },

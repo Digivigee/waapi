@@ -753,13 +753,25 @@ export function MessageThread({
     async (status: ConversationStatus) => {
       if (!conversation) return;
 
-      const supabase = createClient();
-      await supabase
-        .from("conversations")
-        .update({ status })
-        .eq("id", conversation.id);
-
-      onStatusChange(conversation.id, status);
+      try {
+        const res = await fetch(`/api/inbox/conversations/${conversation.id}/status`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        });
+        if (!res.ok) {
+          const payload = await res.json().catch(() => ({}));
+          toast.error(payload?.error || "Failed to update conversation status");
+          return;
+        }
+        const payload = await res.json().catch(() => ({}));
+        onStatusChange(conversation.id, status);
+        if (payload?.csat?.sent) {
+          toast.success("CSAT feedback survey sent to customer");
+        }
+      } catch {
+        toast.error("Failed to update conversation status");
+      }
     },
     [conversation, onStatusChange]
   );
@@ -1030,7 +1042,21 @@ export function MessageThread({
             {displayName.charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-semibold text-foreground">{displayName}</h2>
+            <div className="flex items-center gap-2 min-w-0">
+              <h2 className="truncate text-sm font-semibold text-foreground">{displayName}</h2>
+              {conversation.whatsapp_config && (
+                <Badge
+                  variant="outline"
+                  className="hidden sm:inline-flex shrink-0 border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-[10px] px-1.5 py-0"
+                  title={
+                    conversation.whatsapp_config.display_phone_number ??
+                    conversation.whatsapp_config.phone_number_id
+                  }
+                >
+                  {conversation.whatsapp_config.label}
+                </Badge>
+              )}
+            </div>
             <p className="truncate text-xs text-muted-foreground">
               {contactHandle(contact)}
             </p>
@@ -1298,6 +1324,8 @@ export function MessageThread({
       {/* Composer */}
       <MessageComposer
         conversationId={conversation.id}
+        contactId={contact.id}
+        whatsappConfigId={conversation.whatsapp_config_id ?? null}
         sessionExpired={sessionInfo.expired}
         onSend={handleSend}
         onSendMedia={handleSendMedia}
@@ -1311,6 +1339,7 @@ export function MessageThread({
         open={templateModalOpen}
         onOpenChange={setTemplateModalOpen}
         onSelect={handleSendTemplate}
+        whatsappConfigId={conversation.whatsapp_config_id ?? null}
       />
 
       {/* Full-size viewer for the thread's images/videos. Renders nothing

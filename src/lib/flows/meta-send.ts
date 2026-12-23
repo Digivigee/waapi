@@ -15,45 +15,53 @@ import {
 } from '@/lib/whatsapp/phone-utils'
 import { resolveContactSendTarget } from '@/lib/whatsapp/wa-identity'
 import { assertConversationInAccount } from '@/lib/whatsapp/conversation-scope'
+import {
+  resolveConversationWhatsAppConfig,
+  resolveWhatsAppConfig,
+} from '@/lib/whatsapp/resolve-config'
 import { supabaseAdmin } from './admin-client'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('LibErrors')
 
-// ------------------------------------------------------------
-// Flows-side Meta sender (interactive variants).
-//
-// Mirrors src/lib/automations/meta-send.ts (engineSendText /
-// engineSendTemplate) but emits interactive button + list messages.
-// Kept separate from the automations file so the two engines don't
-// fight over each other's shape — once both stabilize, the
-// phone-variant retry + DB persistence are obvious extraction
-// candidates into a shared base.
-//
-// PR #1 ships this in isolation: callers don't exist yet. PR #2
-// brings the flow runner online and wires it up. Shipping it now
-// keeps the foundation PR self-contained and unit-testable.
-// ------------------------------------------------------------
-
 /**
- * Resolve the account's Meta sending credentials: the phone number id
- * plus the DECRYPTED access token from `whatsapp_config`. The single
- * home for that decrypt step — callers outside this file (the AI
- * auto-reply's typing indicator) reuse it rather than growing a copy.
+ * Resolve the account's default Meta sending credentials.
  */
 export async function loadAccountMetaCredentials(
   db: ReturnType<typeof supabaseAdmin>,
   accountId: string,
-): Promise<{ phoneNumberId: string; accessToken: string }> {
-  const { data: config, error: configErr } = await db
-    .from('whatsapp_config')
-    .select('phone_number_id, access_token')
-    .eq('account_id', accountId)
-    .single()
-  if (configErr || !config) {
+  configId?: string | null,
+): Promise<{ configId: string; phoneNumberId: string; accessToken: string }> {
+  const config = await resolveWhatsAppConfig(db, accountId, {
+    configId: configId ?? null,
+    requireActive: !configId,
+  })
+  if (!config) {
     throw new Error(t('send.notConfigured'))
   }
   return {
+    configId: config.id,
+    phoneNumberId: config.phone_number_id,
+    accessToken: decrypt(config.access_token),
+  }
+}
+
+/**
+ * Resolve Meta sending credentials for a specific conversation so flows,
+ * automations, and AI auto-reply reply on the exact WhatsApp number the
+ * customer messaged.
+ */
+export async function loadConversationMetaCredentials(
+  db: ReturnType<typeof supabaseAdmin>,
+  accountId: string,
+  conversationId: string,
+): Promise<{ configId: string; phoneNumberId: string; accessToken: string }> {
+  const config = await resolveConversationWhatsAppConfig(db, accountId, conversationId)
+  if (!config) {
+    throw new Error(t('send.notConfigured'))
+  }
+  return {
+    configId: config.id,
     phoneNumberId: config.phone_number_id,
     accessToken: decrypt(config.access_token),
   }
@@ -118,9 +126,10 @@ export async function engineSendText(
   }
   const sanitized = sendTarget.target
 
-  const { phoneNumberId, accessToken } = await loadAccountMetaCredentials(
+  const { configId, phoneNumberId, accessToken } = await loadConversationMetaCredentials(
     db,
     args.accountId,
+    args.conversationId,
   )
 
   const attempt = async (phone: string): Promise<string> => {
@@ -157,6 +166,7 @@ export async function engineSendText(
 
   const { error: msgErr } = await db.from('messages').insert({
     conversation_id: args.conversationId,
+    whatsapp_config_id: configId,
     sender_type: 'bot',
     content_type: 'text',
     content_text: args.text,
@@ -232,9 +242,10 @@ export async function engineSendMedia(
   }
   const sanitized = sendTarget.target
 
-  const { phoneNumberId, accessToken } = await loadAccountMetaCredentials(
+  const { configId, phoneNumberId, accessToken } = await loadConversationMetaCredentials(
     db,
     args.accountId,
+    args.conversationId,
   )
 
   const attempt = async (phone: string): Promise<string> => {
@@ -279,6 +290,7 @@ export async function engineSendMedia(
   const preview = args.caption?.trim() || `[${args.kind}]`
   const { error: msgErr } = await db.from('messages').insert({
     conversation_id: args.conversationId,
+    whatsapp_config_id: configId,
     sender_type: 'bot',
     content_type: args.kind,
     content_text: args.caption ?? null,
@@ -388,9 +400,10 @@ async function sendInteractiveViaMeta(
   }
   const sanitized = sendTarget.target
 
-  const { phoneNumberId, accessToken } = await loadAccountMetaCredentials(
+  const { configId, phoneNumberId, accessToken } = await loadConversationMetaCredentials(
     db,
     input.accountId,
+    input.conversationId,
   )
 
   const attempt = async (phone: string): Promise<string> => {
@@ -475,6 +488,7 @@ async function sendInteractiveViaMeta(
 
   const { error: msgErr } = await db.from('messages').insert({
     conversation_id: input.conversationId,
+    whatsapp_config_id: configId,
     sender_type: 'bot',
     content_type: 'interactive',
     content_text: input.bodyText,

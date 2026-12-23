@@ -68,6 +68,10 @@ export async function POST(request: Request) {
         typeof body.template_language === 'string'
           ? body.template_language
           : null,
+      whatsappConfigId:
+        typeof body.whatsapp_config_id === 'string' && body.whatsapp_config_id.trim()
+          ? body.whatsapp_config_id.trim()
+          : null,
       recipients: recipients.map((r) => ({
         to: typeof r?.to === 'string' ? r.to : '',
         params: Array.isArray(r?.params) ? r.params : undefined,

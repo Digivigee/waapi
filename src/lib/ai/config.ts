@@ -13,10 +13,13 @@ interface AiConfigRow {
   auto_reply_max_per_conversation: number
   handoff_agent_id: string | null
   embeddings_api_key: string | null
+  auto_score_leads?: boolean | null
+  auto_create_deals?: boolean | null
+  auto_deal_min_score?: number | null
 }
 
 const CONFIG_COLUMNS =
-  'provider, model, base_url, api_key, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, embeddings_api_key'
+  'provider, model, base_url, api_key, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, embeddings_api_key, auto_score_leads, auto_create_deals, auto_deal_min_score'
 
 /**
  * Load and decrypt the account's AI config for *use* (draft or
@@ -81,6 +84,10 @@ export async function loadAiConfig(
     autoReplyMaxPerConversation: row.auto_reply_max_per_conversation,
     handoffAgentId: row.handoff_agent_id,
     embeddingsApiKey,
+    autoScoreLeads: row.auto_score_leads === true,
+    autoCreateDeals: row.auto_create_deals === true,
+    autoDealMinScore:
+      typeof row.auto_deal_min_score === 'number' ? row.auto_deal_min_score : 75,
   }
 }
 

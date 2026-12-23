@@ -61,35 +61,49 @@ function makeDb(rpcResult: { data: unknown; error: unknown }) {
   const database = {
     from(table: string) {
       if (table === 'whatsapp_config') {
-        return {
-          select: () => ({
-            eq: () => ({
-              single: () =>
-                Promise.resolve({
-                  data: { phone_number_id: 'pn-1', access_token: 'enc' },
-                  error: null,
-                }),
+        const chain: Record<string, unknown> = {
+          select: () => chain,
+          eq: () => chain,
+          single: () =>
+            Promise.resolve({
+              data: { id: 'cfg-1', phone_number_id: 'pn-1', access_token: 'enc' },
+              error: null,
             }),
-          }),
+          then: (resolve: (v: { data: unknown[]; error: null }) => unknown) =>
+            resolve({
+              data: [{ id: 'cfg-1', phone_number_id: 'pn-1', access_token: 'enc' }],
+              error: null,
+            }),
         };
+        return chain;
       }
       if (table === 'message_templates') {
         const chain: Record<string, unknown> = {
           select: () => chain,
           eq: () => chain,
           maybeSingle: () => Promise.resolve({ data: null, error: null }),
+          then: (resolve: (v: { data: unknown[]; error: null }) => unknown) =>
+            resolve({ data: [], error: null }),
         };
         return chain;
       }
       if (table === 'broadcasts' || table === 'broadcast_recipients') {
-        calls.usedDirectInsert++;
+        const updateChain: Record<string, unknown> = {
+          eq: () => updateChain,
+          then: (resolve: (v: { error: null }) => unknown) =>
+            resolve({ error: null }),
+        };
         return {
-          insert: () => ({
-            select: () => ({
-              single: () =>
-                Promise.resolve({ data: { id: 'orphan' }, error: null }),
-            }),
-          }),
+          update: () => updateChain,
+          insert: () => {
+            calls.usedDirectInsert++;
+            return {
+              select: () => ({
+                single: () =>
+                  Promise.resolve({ data: { id: 'orphan' }, error: null }),
+              }),
+            };
+          },
         };
       }
       throw new Error(`unexpected table: ${table}`);

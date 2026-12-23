@@ -232,16 +232,60 @@ export function MediaAudioBubble({
   t: Translator;
 }) {
   const { downloading, download } = useMediaDownload(message, t);
+  const [transcript, setTranscript] = useState<string | null>(message.transcript ?? null);
+  const [transcribing, setTranscribing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleTranscribe() {
+    setTranscribing(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/ai/transcribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messageId: message.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.transcript) {
+        setError(data?.error || "Transcription unavailable");
+        return;
+      }
+      setTranscript(String(data.transcript));
+    } catch {
+      setError("Failed to transcribe audio");
+    } finally {
+      setTranscribing(false);
+    }
+  }
 
   return (
-    <div className="flex items-center gap-2">
-      <audio src={message.media_url} controls className="max-w-60" />
-      <MediaActionButton
-        icon={Download}
-        label={t("download")}
-        onClick={download}
-        busy={downloading}
-      />
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2">
+        <audio src={message.media_url} controls className="max-w-60" />
+        <MediaActionButton
+          icon={Download}
+          label={t("download")}
+          onClick={download}
+          busy={downloading}
+        />
+      </div>
+      {transcript ? (
+        <p className="max-w-64 rounded-md bg-black/15 px-2 py-1 text-[11px] leading-snug text-current/90 whitespace-pre-wrap">
+          {transcript}
+        </p>
+      ) : (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleTranscribe()}
+            disabled={transcribing}
+            className="text-[10px] font-medium underline underline-offset-2 opacity-80 hover:opacity-100 disabled:opacity-50"
+          >
+            {transcribing ? "Transcribing..." : "Transcribe"}
+          </button>
+          {error && <span className="text-[10px] text-amber-300">{error}</span>}
+        </div>
+      )}
     </div>
   );
 }

@@ -14,7 +14,7 @@ import {
 export const metadata: Metadata = {
   title: "Overview & Quickstart",
   description:
-    "Get started with Wamic CRM by AmicGen. Connect WhatsApp Business Cloud API, configure webhooks, and automate your team inbox in minutes.",
+    "Get started with RAASUITE API. Connect WhatsApp Business Cloud API, configure webhooks, and automate your team inbox in minutes.",
 };
 
 const GUIDES = [
@@ -59,16 +59,16 @@ export default function DocsOverviewPage() {
       <div className="space-y-4 border-b border-zinc-800/80 pb-8">
         <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-950/40 px-3 py-1 text-xs font-mono text-emerald-400">
           <Sparkles className="h-3.5 w-3.5" />
-          <span>Wamic by AmicGen • Documentation</span>
+          <span>RAASUITE API • Documentation</span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-          Welcome to Wamic Docs
+          Welcome to RAASUITE API Docs
         </h1>
         <p className="text-base sm:text-lg text-zinc-400 leading-relaxed max-w-2xl">
           Everything you need to connect your official{" "}
           <strong className="text-zinc-200">Meta WhatsApp Business Cloud API</strong>,
           onboard your sales &amp; support team, and automate customer conversations
-          with <strong className="text-zinc-200">Wamic CRM</strong>.
+          with <strong className="text-zinc-200">RAASUITE API</strong>.
         </p>
       </div>
 
@@ -119,24 +119,24 @@ export default function DocsOverviewPage() {
         <ol className="space-y-3 text-sm text-zinc-300">
           {[
             {
-              step: "1. Create your Wamic workspace",
-              detail: "Sign up at wamic.amicgen.com and invite your team members under Settings → Team.",
+              step: "1. Create your RAASUITE API workspace",
+              detail: "Sign up at waba.digivigee.com and invite your team members under Settings → Team.",
             },
             {
               step: "2. Create a Meta Business App",
               detail: "Add the WhatsApp product in Meta for Developers and generate a permanent System User access token.",
             },
             {
-              step: "3. Connect credentials in Wamic",
+              step: "3. Connect credentials in RAASUITE API",
               detail: "Go to Settings → WhatsApp, enter Phone Number ID, WABA ID, Access Token, and a Verify Token, then click Save.",
             },
             {
               step: "4. Configure Meta Webhook",
-              detail: "Point Meta's Callback URL to https://wamic.amicgen.com/api/whatsapp/webhook and subscribe to messages + template events.",
+              detail: "Point Meta's Callback URL to https://waba.digivigee.com/api/whatsapp/webhook and subscribe to messages + template events.",
             },
             {
               step: "5. Send a test message",
-              detail: "Message your business number from a personal phone and watch it appear in your Wamic Inbox in real time.",
+              detail: "Message your business number from a personal phone and watch it appear in your RAASUITE API Inbox in real time.",
             },
           ].map((item) => (
             <li key={item.step} className="flex items-start gap-3">

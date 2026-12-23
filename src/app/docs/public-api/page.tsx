@@ -6,7 +6,7 @@ import { ArrowLeft, KeyRound, ShieldAlert } from "lucide-react";
 export const metadata: Metadata = {
   title: "Public REST API (v1)",
   description:
-    "Authenticate with API keys, send WhatsApp messages, manage contacts, launch broadcasts, and verify outbound webhooks with Wamic API v1.",
+    "Authenticate with API keys, send WhatsApp messages, manage contacts, launch broadcasts, and verify outbound webhooks with RAASUITE API v1.",
 };
 
 export default function PublicApiPage() {
@@ -20,7 +20,7 @@ export default function PublicApiPage() {
           Public API (<code className="text-emerald-400 font-mono">/api/v1</code>)
         </h1>
         <p className="text-sm text-zinc-400">
-          Drive your Wamic workspace from your own backend, scripts, or automations —
+          Drive your RAASUITE API workspace from your own backend, scripts, or automations —
           send WhatsApp messages, manage contacts, launch broadcasts, and receive
           real-time webhook events.
         </p>
@@ -106,7 +106,7 @@ export default function PublicApiPage() {
           <CodeBlock
             title="cURL"
             language="bash"
-            code={`curl https://wamic.amicgen.com/api/v1/me \\
+            code={`curl https://waba.digivigee.com/api/v1/me \\
   -H "Authorization: Bearer wacrm_live_xxx"`}
           />
         </div>
@@ -122,13 +122,13 @@ export default function PublicApiPage() {
           <CodeBlock
             title="Send Text Message"
             language="bash"
-            code={`curl -X POST https://wamic.amicgen.com/api/v1/messages \\
+            code={`curl -X POST https://waba.digivigee.com/api/v1/messages \\
   -H "Authorization: Bearer wacrm_live_xxx" \\
   -H "Content-Type: application/json" \\
   -d '{
     "to": "+919876543210",
     "type": "text",
-    "text": "Hello from Wamic API!"
+    "text": "Hello from RAASUITE API!"
   }'`}
           />
           <CodeBlock
@@ -175,7 +175,7 @@ export default function PublicApiPage() {
           <CodeBlock
             title="Launch Broadcast (up to 1,000 recipients per request)"
             language="bash"
-            code={`curl -X POST https://wamic.amicgen.com/api/v1/broadcasts \\
+            code={`curl -X POST https://waba.digivigee.com/api/v1/broadcasts \\
   -H "Authorization: Bearer wacrm_live_xxx" \\
   -H "Content-Type: application/json" \\
   -d '{

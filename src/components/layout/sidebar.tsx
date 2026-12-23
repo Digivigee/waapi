@@ -5,20 +5,30 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/ui/logo";
+import { useBranding } from "@/components/branding-provider";
+import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
 import { useTotalUnread } from "@/hooks/use-total-unread";
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import {
+  BarChart3,
   Bell,
   Bot,
+  Calendar,
+  CheckSquare,
   Crown,
   GitBranch,
   LayoutDashboard,
   LogOut,
   MessageSquare,
+  Package,
+  Plug,
+  QrCode,
   Radio,
+  Repeat,
   Settings,
   Shield,
+  ShoppingBag,
   User,
   UserCog,
   Users,
@@ -26,6 +36,7 @@ import {
   Workflow,
   X,
   Zap,
+  ClipboardList,
 } from "lucide-react";
 import type { AccountRole } from "@/lib/auth/roles";
 
@@ -96,9 +107,18 @@ const navItems: NavItem[] = [
   { href: "/notifications", labelKey: "notifications", icon: Bell },
   { href: "/contacts", labelKey: "contacts", icon: Users },
   { href: "/pipelines", labelKey: "pipelines", icon: GitBranch },
+  { href: "/catalog", labelKey: "catalog", icon: Package },
+  { href: "/orders", labelKey: "orders", icon: ShoppingBag },
+  { href: "/tasks", labelKey: "tasks", icon: CheckSquare },
+  { href: "/appointments", labelKey: "appointments", icon: Calendar },
   { href: "/broadcasts", labelKey: "broadcasts", icon: Radio },
+  { href: "/drips", labelKey: "drips", icon: Repeat },
   { href: "/automations", labelKey: "automations", icon: Zap },
   { href: "/flows", labelKey: "flows", icon: Workflow },
+  { href: "/meta-flows", labelKey: "metaFlows", icon: ClipboardList },
+  { href: "/widgets", labelKey: "widgets", icon: QrCode },
+  { href: "/reports", labelKey: "reports", icon: BarChart3 },
+  { href: "/integrations", labelKey: "integrations", icon: Plug },
   { href: "/agents", labelKey: "aiAgents", icon: Bot },
 ];
 
@@ -117,9 +137,13 @@ import { useTranslations } from "next-intl";
 export function Sidebar({ open = false, onClose }: SidebarProps) {
   const t = useTranslations("Sidebar");
   const pathname = usePathname();
+  const branding = useBranding();
+  const { mode } = useTheme();
   const { profile, profileLoading, account, accountRole, signOut } = useAuth();
   const totalUnread = useTotalUnread();
   const unreadNotifications = useUnreadNotifications();
+  const customLogoUrl = mode === "dark" ? (branding.logoDarkUrl || branding.logoLightUrl) : (branding.logoLightUrl || branding.logoDarkUrl);
+  const hasCustomBrand = Boolean(customLogoUrl || (branding.brandName && branding.brandName !== "RAASUITE API"));
   // Only surface the account-name strip when it actually carries
   // information. A solo user's personal account is named after them
   // (the 017 signup trigger seeds it from `full_name`), so showing it
@@ -177,7 +201,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
       <aside
         className={cn(
           // Mobile: fixed drawer that slides in from the left.
-          "fixed inset-y-0 left-0 z-40 flex h-full w-64 flex-col border-r border-border bg-card",
+          "glass-sidebar fixed inset-y-0 left-0 z-40 flex h-full w-64 flex-col",
           "transition-transform duration-200 ease-out will-change-transform",
           open ? "translate-x-0" : "-translate-x-full",
           // Desktop: static, always visible — reset all the mobile framing.
@@ -188,7 +212,24 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         {/* Logo row. On mobile we put a close button here; on desktop the
             close button is hidden since the sidebar is always-visible. */}
         <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
-          <Logo href="/dashboard" size="md" priority />
+          {hasCustomBrand ? (
+            <Link href="/dashboard" className="flex items-center gap-2 min-w-0">
+              {customLogoUrl && (
+                <img
+                  src={customLogoUrl}
+                  alt={branding.brandName}
+                  className="h-7 max-w-[140px] object-contain"
+                />
+              )}
+              {(!customLogoUrl || branding.brandName !== "RAASUITE API") && (
+                <span className="truncate text-sm font-bold text-foreground">
+                  {branding.brandName}
+                </span>
+              )}
+            </Link>
+          ) : (
+            <Logo href="/dashboard" size="md" priority />
+          )}
           <button
             type="button"
             onClick={onClose}

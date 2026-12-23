@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import type { MessageTemplate } from "@/types";
+import type { MessageTemplate, WhatsAppConfigSummary } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,6 +20,7 @@ import {
   ChevronRight,
   LayoutTemplate,
   Loader2,
+  Phone,
 } from "lucide-react";
 import {
   extractTemplateVariables,
@@ -36,7 +37,15 @@ export interface TemplateSendValues {
 interface TemplatePickerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSelect: (template: MessageTemplate, values: TemplateSendValues) => void;
+  onSelect: (
+    template: MessageTemplate,
+    values: TemplateSendValues,
+    whatsappConfigId?: string | null,
+  ) => void;
+  /** When starting a new conversation (e.g. from Contact detail), show a From Number selector. */
+  showFromNumber?: boolean;
+  /** When replying in an existing thread, prefer templates for that thread's WhatsApp number. */
+  whatsappConfigId?: string | null;
 }
 
 function renderBodyPreview(body: string, params: string[]): string {
@@ -53,19 +62,11 @@ interface UrlButtonSlot {
   url: string;
 }
 
-/**
- * Templates may need values for: body variables, a text-header
- * variable, and per-URL-button suffixes. Collect them all so the
- * send-message path doesn't 400 on missing parameters.
- */
 function collectVariableSlots(template: MessageTemplate): {
   bodyVars: string[];
   headerVar: string | null;
   urlButtonSlots: UrlButtonSlot[];
 } {
-  // Positional ({{1}}) or named ({{customer_name}}) — see
-  // extractTemplateVariables. Missing a named variable here means the
-  // send goes out with no parameters and Meta rejects it (#132000).
   const bodyVars = extractTemplateVariables(template.body_text);
   const headerVar =
     template.header_type === "text" && template.header_content
@@ -84,10 +85,14 @@ export function TemplatePicker({
   open,
   onOpenChange,
   onSelect,
+  showFromNumber = false,
+  whatsappConfigId: fixedConfigId = null,
 }: TemplatePickerProps) {
   const t = useTranslations("Inbox.templatePicker");
 
   const [templates, setTemplates] = useState<MessageTemplate[]>([]);
+  const [configs, setConfigs] = useState<WhatsAppConfigSummary[]>([]);
+  const [selectedConfigId, setSelectedConfigId] = useState<string | null>(fixedConfigId);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<MessageTemplate | null>(null);
   const [params, setParams] = useState<string[]>([]);
@@ -113,30 +118,58 @@ export function TemplatePicker({
         return;
       }
 
-      // Scope by RLS (message_templates_select → is_account_member), NOT by
-      // user_id. Templates are account-owned, so filtering on the caller's
-      // user_id hid templates that a teammate created — leaving them unable
-      // to send approved templates in a shared account.
-      const { data, error } = await supabase
-        .from("message_templates")
-        .select("*")
-        .eq("status", "APPROVED")
-        .order("created_at", { ascending: false });
+      const [tplRes, cfgRes] = await Promise.allSettled([
+        supabase
+          .from("message_templates")
+          .select("*")
+          .eq("status", "APPROVED")
+          .order("created_at", { ascending: false }),
+        showFromNumber
+          ? fetch("/api/whatsapp/config?limit=200", { cache: "no-store" }).then((r) => r.json())
+          : Promise.resolve(null),
+      ]);
 
       if (cancelled) return;
-      if (error) {
-        console.error("Failed to fetch templates:", error);
-        setTemplates([]);
+
+      if (tplRes.status === "fulfilled" && !tplRes.value.error) {
+        setTemplates((tplRes.value.data as MessageTemplate[]) ?? []);
       } else {
-        setTemplates((data as MessageTemplate[]) ?? []);
+        setTemplates([]);
       }
+
+      if (
+        showFromNumber &&
+        cfgRes.status === "fulfilled" &&
+        Array.isArray(cfgRes.value?.configs)
+      ) {
+        const list = (cfgRes.value.configs as WhatsAppConfigSummary[]).filter(
+          (c) => c.is_active
+        );
+        setConfigs(list);
+        const def = list.find((c) => c.is_default) ?? list[0] ?? null;
+        setSelectedConfigId(fixedConfigId ?? def?.id ?? null);
+      } else if (!showFromNumber) {
+        setSelectedConfigId(fixedConfigId);
+      }
+
       setLoading(false);
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [open]);
+  }, [open, showFromNumber, fixedConfigId]);
+
+  const activeConfigId = showFromNumber ? selectedConfigId : fixedConfigId;
+
+  const visibleTemplates = useMemo(() => {
+    if (!activeConfigId) return templates;
+    const matched = templates.filter(
+      (tpl) =>
+        tpl.whatsapp_config_id === activeConfigId || tpl.whatsapp_config_id == null
+    );
+    return matched.length > 0 ? matched : templates;
+  }, [templates, activeConfigId]);
 
   function resetSelection() {
     setSelected(null);
@@ -157,7 +190,7 @@ export function TemplatePicker({
       slots.headerVar === null &&
       slots.urlButtonSlots.length === 0;
     if (noInputsNeeded) {
-      onSelect(template, { body: [] });
+      onSelect(template, { body: [] }, activeConfigId);
       handleOpenChange(false);
       return;
     }
@@ -176,7 +209,7 @@ export function TemplatePicker({
         Object.entries(buttonParams).map(([k, v]) => [Number(k), v.trim()]),
       );
     }
-    onSelect(selected, values);
+    onSelect(selected, values, activeConfigId);
     handleOpenChange(false);
   }
 
@@ -208,13 +241,36 @@ export function TemplatePicker({
           </DialogDescription>
         </DialogHeader>
 
+        {!selected && showFromNumber && configs.length > 1 && (
+          <div className="space-y-1 pb-2 border-b border-border/60">
+            <Label htmlFor="tpl-from-number" className="text-xs text-muted-foreground flex items-center gap-1.5">
+              <Phone className="h-3 w-3" />
+              From Number
+            </Label>
+            <select
+              id="tpl-from-number"
+              value={selectedConfigId ?? ""}
+              onChange={(e) => setSelectedConfigId(e.target.value || null)}
+              className="flex h-9 w-full rounded-md border border-border bg-background px-3 py-1 text-xs text-foreground shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+            >
+              {configs.map((cfg) => (
+                <option key={cfg.id} value={cfg.id}>
+                  {cfg.label}
+                  {cfg.display_phone_number ? ` (${cfg.display_phone_number})` : ""}
+                  {cfg.is_default ? " · Default" : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         {!selected ? (
           <div className="max-h-[60vh] space-y-2 overflow-y-auto">
             {loading ? (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="h-5 w-5 animate-spin text-primary" />
               </div>
-            ) : templates.length === 0 ? (
+            ) : visibleTemplates.length === 0 ? (
               <div className="rounded-md border border-border bg-background/50 p-6 text-center">
                 <p className="text-sm text-popover-foreground">{t("noApprovedTemplates")}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -222,7 +278,7 @@ export function TemplatePicker({
                 </p>
               </div>
             ) : (
-              templates.map((t) => (
+              visibleTemplates.map((t) => (
                 <button
                   key={t.id}
                   type="button"

@@ -36,7 +36,7 @@ export async function GET() {
       // `api_key` is selected only to derive `has_key` — it is stripped
       // out below and never returned to the client.
       .select(
-        'provider, model, base_url, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, api_key, embeddings_api_key',
+        'provider, model, base_url, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, api_key, embeddings_api_key, auto_score_leads, auto_create_deals, auto_deal_min_score',
       )
       .eq('account_id', accountId)
       .maybeSingle()
@@ -237,6 +237,18 @@ export async function POST(request: Request) {
     // Only touch the handoff target when the form actually sent the field,
     // so a partial save (e.g. flipping a toggle) doesn't wipe it.
     if (handoffProvided) shared.handoff_agent_id = handoffAgentId
+    if ('auto_score_leads' in body) {
+      shared.auto_score_leads = body.auto_score_leads === true
+    }
+    if ('auto_create_deals' in body) {
+      shared.auto_create_deals = body.auto_create_deals === true
+    }
+    if ('auto_deal_min_score' in body) {
+      const threshold = Number(body.auto_deal_min_score)
+      shared.auto_deal_min_score = Number.isFinite(threshold)
+        ? Math.min(100, Math.max(0, Math.round(threshold)))
+        : 75
+    }
     if (rawEmbeddingsKey) {
       shared.embeddings_api_key = encrypt(rawEmbeddingsKey)
     } else if (clearEmbeddingsKey) {

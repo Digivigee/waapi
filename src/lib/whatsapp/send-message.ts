@@ -49,6 +49,7 @@ import {
   templateContentText,
   templateHeaderMediaUrl,
 } from '@/lib/whatsapp/template-body';
+import { resolveWhatsAppConfig } from '@/lib/whatsapp/resolve-config';
 
 export const MEDIA_KINDS = ['image', 'video', 'document', 'audio'] as const;
 export const VALID_MESSAGE_TYPES = [
@@ -90,6 +91,8 @@ export interface SendMessageParams {
   interactivePayload?: InteractiveMessagePayload | null;
   replyToMessageId?: string | null;
   senderId?: string | null;
+  /** Optional explicit WhatsApp number config id; defaults to the conversation's config or account default. */
+  whatsappConfigId?: string | null;
 }
 
 export interface SendMessageResult {
@@ -204,6 +207,7 @@ export async function sendMessageToConversation(
     templateMessageParams,
     interactivePayload,
     replyToMessageId,
+    whatsappConfigId,
   } = params;
 
   if (!conversationId) {
@@ -258,17 +262,24 @@ export async function sendMessageToConversation(
   const hasValidPhone = resolvedTarget.isPhone;
   const sanitizedPhone = hasValidPhone ? sendTarget : '';
 
-  // WhatsApp config, account-scoped.
-  const { data: config, error: configError } = await db
-    .from('whatsapp_config')
-    .select('*')
-    .eq('account_id', accountId)
-    .single();
+  // WhatsApp config: explicit override -> conversation's config -> account default.
+  const targetConfigId =
+    whatsappConfigId ??
+    ((conversation as { whatsapp_config_id?: string | null }).whatsapp_config_id ?? null);
+  const config =
+    (targetConfigId
+      ? await resolveWhatsAppConfig(db, accountId, { configId: targetConfigId })
+      : null) ??
+    (!whatsappConfigId
+      ? await resolveWhatsAppConfig(db, accountId, { requireActive: true })
+      : null);
 
-  if (configError || !config) {
+  if (!config) {
     throw new SendMessageError(
       'whatsapp_not_configured',
-      'WhatsApp not configured. Please set up your WhatsApp integration first.',
+      whatsappConfigId
+        ? 'Specified WhatsApp number not found in this account.'
+        : 'WhatsApp not configured. Please set up your WhatsApp integration first.',
       400
     );
   }
@@ -330,7 +341,8 @@ export async function sendMessageToConversation(
       db,
       accountId,
       templateName,
-      templateLanguage
+      templateLanguage,
+      config.id,
     );
     if (resolved.malformed) {
       throw new SendMessageError(
@@ -481,6 +493,7 @@ export async function sendMessageToConversation(
     .from('messages')
     .insert({
       conversation_id: conversationId,
+      whatsapp_config_id: config.id,
       sender_type: 'agent',
       sender_id: senderId ?? null,
       content_type: messageType,
@@ -515,14 +528,31 @@ export async function sendMessageToConversation(
       ? interactivePayloadPreviewText(interactivePayload!)
       : persistedText || `[${messageType}]`;
 
+  const sentAtIso = new Date().toISOString();
   await db
     .from('conversations')
     .update({
       last_message_text: lastMessageText,
-      last_message_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      last_message_at: sentAtIso,
+      last_reply_at: sentAtIso,
+      sla_breached: false,
+      updated_at: sentAtIso,
     })
     .eq('id', conversationId);
+
+  try {
+    const query = db
+      .from('conversations')
+      .update({ first_agent_reply_at: sentAtIso })
+      .eq('id', conversationId) as unknown as {
+      is?: (col: string, val: null) => PromiseLike<unknown>;
+    };
+    if (typeof query.is === 'function') {
+      await query.is('first_agent_reply_at', null);
+    }
+  } catch {
+    // Non-fatal: best-effort SLA first-reply stamp.
+  }
 
   // Pause any active Flow run for this contact — the agent stepping in
   // is the strongest "yield, human is here" signal. Best-effort.

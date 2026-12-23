@@ -45,6 +45,12 @@ function makeSupabaseMock() {
     }
     b.single = vi.fn(async () => result())
     b.maybeSingle = vi.fn(async () => result())
+    b.then = (resolve: (v: unknown) => unknown) => {
+      if (table === 'whatsapp_config') {
+        return resolve({ data: [{ waba_id: 'waba-1', access_token: 'enc' }], error: null })
+      }
+      return resolve(result())
+    }
     return b
   }
 

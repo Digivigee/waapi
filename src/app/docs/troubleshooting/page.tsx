@@ -5,7 +5,7 @@ import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react
 export const metadata: Metadata = {
   title: "WhatsApp Connection Troubleshooting",
   description:
-    "Diagnose and fix Meta WhatsApp Cloud API errors, webhook validation failures, and missing inbound messages in Wamic CRM.",
+    "Diagnose and fix Meta WhatsApp Cloud API errors, webhook validation failures, and missing inbound messages in RAASUITE API.",
 };
 
 export default function TroubleshootingPage() {
@@ -28,11 +28,11 @@ export default function TroubleshootingPage() {
       <section className="rounded-xl border border-amber-500/25 bg-amber-950/15 p-5 space-y-3">
         <div className="flex items-center gap-2 text-amber-300 font-semibold">
           <AlertTriangle className="h-5 w-5 shrink-0" />
-          <h2>Connected &amp; Sender sees 2 ticks (✓✓), but messages don&apos;t appear in Wamic</h2>
+          <h2>Connected &amp; Sender sees 2 ticks (✓✓), but messages don&apos;t appear in RAASUITE API</h2>
         </div>
         <p className="text-sm text-zinc-300">
           Two ticks only mean Meta&apos;s servers received the message. For it to land in
-          your Wamic Inbox, check these 3 items in order:
+          your RAASUITE API Inbox, check these 3 items in order:
         </p>
         <ul className="space-y-2 text-sm text-zinc-300">
           <li className="flex items-start gap-2">
@@ -49,7 +49,7 @@ export default function TroubleshootingPage() {
             <span>
               <strong><code className="font-mono text-xs">META_APP_SECRET</code> matches your Meta App:</strong>{" "}
               If the App Secret in Vercel / <code className="font-mono text-xs">.env</code>{" "}
-              is missing or belongs to a different Meta App, Wamic rejects every inbound
+              is missing or belongs to a different Meta App, RAASUITE API rejects every inbound
               webhook with <code className="font-mono text-xs">401 Invalid signature</code>.
             </span>
           </li>
@@ -57,7 +57,7 @@ export default function TroubleshootingPage() {
             <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
             <span>
               <strong>WABA Subscribed to App:</strong> Run{" "}
-              <strong>Test API Connection</strong> in Wamic Settings → WhatsApp. If WABA
+              <strong>Test API Connection</strong> in RAASUITE API Settings → WhatsApp. If WABA
               is unsubscribed, click <strong>Save Configuration</strong> again with your
               WABA ID filled in.
             </span>
@@ -69,7 +69,7 @@ export default function TroubleshootingPage() {
       <section className="space-y-4">
         <h2 className="text-xl font-bold text-white">What Save Configuration Checks</h2>
         <p className="text-sm text-zinc-400">
-          When you click <strong>Save Configuration</strong>, Wamic validates your
+          When you click <strong>Save Configuration</strong>, RAASUITE API validates your
           credentials against Meta in a fixed sequence:
         </p>
         <div className="overflow-x-auto rounded-xl border border-zinc-800">
@@ -126,7 +126,7 @@ export default function TroubleshootingPage() {
             },
             {
               code: "Code 133010 — Number not registered with Cloud API",
-              fix: "Enter your 6-digit Two-Step Verification PIN in Wamic Settings → WhatsApp and click Save Configuration.",
+              fix: "Enter your 6-digit Two-Step Verification PIN in RAASUITE API Settings → WhatsApp and click Save Configuration.",
             },
             {
               code: "Code 133005 / 136025 — Wrong two-step PIN",

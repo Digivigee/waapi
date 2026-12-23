@@ -15,6 +15,22 @@ import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe'
 import { reopenClosedConversation } from '@/lib/conversations/reopen'
 import { claimFirstInboundMessage } from '@/lib/conversations/first-inbound'
 import {
+  loadEffectiveInboxSettings,
+  maybeSendOooReply,
+  tryCaptureCsatReply,
+  tryRoundRobinAssign,
+  updateSlaOnInbound,
+} from '@/lib/inbox/productivity-server'
+import {
+  parseInboundWhatsAppOrder,
+  type WhatsAppInboundOrderPayload,
+} from '@/lib/commerce/pricing'
+import { captureInboundWhatsAppOrder } from '@/lib/commerce/server'
+import { parseNfmReplyPayload } from '@/lib/campaigns/powerups'
+import { captureMetaFlowSubmission, stopActiveDripsOnReply } from '@/lib/campaigns/server'
+import type { WhatsAppReferralPayload } from '@/lib/analytics/phase6'
+import { persistCtwaReferral } from '@/lib/analytics/server'
+import {
   extractMetaRoutingIds,
   verifyMetaWebhookSignature,
   verifyMetaWebhookSignatureWithSecrets,
@@ -24,6 +40,7 @@ import { readCappedBody } from '@/lib/whatsapp/webhook-body'
 import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
+import { maybeAutoScoreInboundConversation } from '@/lib/ai/intelligence-server'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
 import {
   applyBroadcastRecipientStatus,
@@ -78,6 +95,7 @@ interface WhatsAppMessage {
   sticker?: { id: string; mime_type: string }
   location?: { latitude: number; longitude: number; name?: string; address?: string }
   reaction?: { message_id: string; emoji: string }
+  order?: WhatsAppInboundOrderPayload
   /**
    * Set when the customer taps a button or list row on an interactive
    * message we sent. `button_reply.id` / `list_reply.id` is whatever id
@@ -85,9 +103,10 @@ interface WhatsAppMessage {
    * to advance the per-contact run.
    */
   interactive?: {
-    type: 'button_reply' | 'list_reply'
+    type: 'button_reply' | 'list_reply' | 'nfm_reply'
     button_reply?: { id: string; title: string }
     list_reply?: { id: string; title: string; description?: string }
+    nfm_reply?: { response_json?: string | Record<string, unknown>; body?: string; name?: string }
   }
   /**
    * Set when the customer taps a QUICK_REPLY button on a *template*
@@ -100,6 +119,8 @@ interface WhatsAppMessage {
   button?: { text?: string; payload?: string }
   /** Present when the customer swipe-replies to one of our messages. */
   context?: { id: string }
+  /** Set when the customer opens the chat from a Click-to-WhatsApp (CTWA) Meta ad. */
+  referral?: WhatsAppReferralPayload
 }
 
 /** One entry of a failed status's `errors` array, as Meta sends it. */
@@ -438,6 +459,8 @@ async function processWebhook(body: { entry?: WhatsAppWebhookEntry[] }) {
           // Tenancy — drives every contact / conversation lookup
           // and the engines' active-row dispatch.
           config.account_id,
+          // Exact WhatsApp number config this inbound arrived on.
+          config.id,
           // Audit / sender-of-record — used as the user_id on row
           // inserts that need it for NOT NULL FK compliance. Always
           // the admin who saved the WhatsApp config.
@@ -626,6 +649,8 @@ async function processMessage(
   // contact / conversation / message row created downstream is
   // stamped with this so any member of the account can see it.
   accountId: string,
+  // Exact WhatsApp number config this inbound arrived on.
+  whatsappConfigId: string,
   // Sender-of-record for inserts that need a NOT NULL user_id FK
   // (contacts, conversations). Always the admin who saved the
   // WhatsApp config; the choice is arbitrary post-017 but stable.
@@ -658,11 +683,12 @@ async function processMessage(
   if (!contactOutcome) return
   const contactRecord = contactOutcome.contact
 
-  // Find or create conversation
+  // Find or create conversation scoped to (account, contact, whatsapp_config)
   const convResult = await findOrCreateConversation(
     accountId,
     configOwnerUserId,
-    contactRecord.id
+    contactRecord.id,
+    whatsappConfigId
   )
   if (!convResult) return
   const conversation = convResult.conversation
@@ -748,6 +774,7 @@ async function processMessage(
     .upsert(
       {
         conversation_id: conversation.id,
+        whatsapp_config_id: whatsappConfigId,
         sender_type: 'customer',
         content_type: contentType,
         content_text: contentText,
@@ -787,6 +814,55 @@ async function processMessage(
     return
   }
 
+  let effectiveContentText = contentText
+  if (message.type === 'order' && message.order) {
+    const capturedOrder = await captureInboundWhatsAppOrder({
+      db: supabaseAdmin(),
+      accountId,
+      contactId: contactRecord.id,
+      conversationId: conversation.id,
+      whatsappConfigId,
+      orderPayload: message.order,
+    })
+    if (capturedOrder) {
+      effectiveContentText = capturedOrder.summaryText
+      await supabaseAdmin()
+        .from('messages')
+        .update({ content_text: capturedOrder.summaryText })
+        .eq('id', insertedRows[0].id)
+    }
+  } else if (message.type === 'interactive' && message.interactive?.type === 'nfm_reply' && message.interactive.nfm_reply) {
+    const capturedFlow = await captureMetaFlowSubmission({
+      db: supabaseAdmin(),
+      accountId,
+      whatsappConfigId,
+      contactId: contactRecord.id,
+      conversationId: conversation.id,
+      messageId: message.id,
+      nfmReply: message.interactive.nfm_reply,
+    })
+    if (capturedFlow) {
+      effectiveContentText = capturedFlow.summaryText
+      await supabaseAdmin()
+        .from('messages')
+        .update({ content_text: capturedFlow.summaryText })
+        .eq('id', insertedRows[0].id)
+    }
+  }
+
+  // Persist Click-to-WhatsApp ad referral metadata onto conversation & contact.
+  if (message.referral) {
+    await persistCtwaReferral({
+      db: supabaseAdmin(),
+      conversationId: conversation.id,
+      contactId: contactRecord.id,
+      referral: message.referral,
+    })
+  }
+
+  // Stop any active drip enrollments for this contact when the campaign has stop_on_reply = true.
+  await stopActiveDripsOnReply(supabaseAdmin(), accountId, contactRecord.id)
+
   const isFirstInboundMessage = await claimFirstInboundMessage(
     supabaseAdmin(),
     conversation,
@@ -804,7 +880,7 @@ async function processMessage(
     'bump_conversation_on_inbound',
     {
       p_conversation_id: conversation.id,
-      p_last_message_text: contentText || `[${message.type}]`,
+      p_last_message_text: effectiveContentText || `[${message.type}]`,
     }
   )
 
@@ -816,12 +892,59 @@ async function processMessage(
   // separate conditional statement rather than a `status` field on the
   // update above so the write can be gated on the row's CURRENT status in
   // SQL — see the helper for why that matters.
-  await reopenClosedConversation(supabaseAdmin(), conversation)
+  const wasReopened = await reopenClosedConversation(supabaseAdmin(), conversation)
 
   // If this contact was a recent broadcast recipient, flag the reply
   // so the broadcast's `replied_count` advances (via the aggregate
   // trigger installed in migration 003).
   await flagBroadcastReplyIfAny(accountId, contactRecord.id)
+
+  // Phase 2: Inbox & Team Productivity (CSAT capture -> Round-Robin -> SLA -> OOO)
+  const inboxSettings = await loadEffectiveInboxSettings(
+    supabaseAdmin(),
+    accountId,
+    whatsappConfigId,
+  )
+
+  // 1) CSAT Reply Capture
+  const csatResult = await tryCaptureCsatReply({
+    db: supabaseAdmin(),
+    accountId,
+    conversationId: conversation.id,
+    contactId: contactRecord.id,
+    whatsappConfigId,
+    text: contentText ?? message.text?.body ?? null,
+    interactiveReplyId,
+  })
+
+  // 2) Auto-Assignment (Round-Robin)
+  await tryRoundRobinAssign({
+    db: supabaseAdmin(),
+    accountId,
+    conversationId: conversation.id,
+    settings: inboxSettings,
+  })
+
+  // 3) SLA Tracking (first inbound or re-opened)
+  await updateSlaOnInbound({
+    db: supabaseAdmin(),
+    conversationId: conversation.id,
+    settings: inboxSettings,
+    receivedAt,
+    wasReopened: Boolean(wasReopened),
+  })
+
+  // 4) Business Hours / OOO Auto-Reply (skip if this message was a CSAT rating)
+  if (!csatResult.captured) {
+    await maybeSendOooReply({
+      db: supabaseAdmin(),
+      accountId,
+      conversationId: conversation.id,
+      contactId: contactRecord.id,
+      whatsappConfigId,
+      settings: inboxSettings,
+    })
+  }
 
   // ============================================================
   // Flow runner dispatch.
@@ -957,6 +1080,19 @@ async function processMessage(
       // the reply is generated.
       inboundMessageId: message.id,
     })
+  }
+
+  // Phase 4: AI Lead Scoring & Hot-Lead Auto-Deal Creation (debounced,
+  // non-throwing, gated on ai_configs.auto_score_leads).
+  if (inboundText.trim()) {
+    await maybeAutoScoreInboundConversation({
+      adminDb: supabaseAdmin(),
+      accountId,
+      conversationId: conversation.id,
+      contactId: contactRecord.id,
+      configOwnerUserId,
+      inboundText,
+    }).catch((err) => console.warn('[ai/auto-score] skipped:', err))
   }
 
   // message.received webhook (public API). Awaited — not fire-and-forget
@@ -1133,6 +1269,14 @@ async function parseMessageContent(
       return { ...empty, contentText: message.reaction?.emoji || null }
 
     case 'interactive': {
+      // Native Meta WhatsApp Flow form submission (`nfm_reply`).
+      if (message.interactive?.type === 'nfm_reply' && message.interactive.nfm_reply) {
+        const parsed = parseNfmReplyPayload(message.interactive.nfm_reply)
+        return {
+          ...empty,
+          contentText: parsed?.summaryText ?? '[WhatsApp Flow Submission]',
+        }
+      }
       // The customer tapped a reply button or a list row on a message
       // we previously sent. Meta delivers `interactive.button_reply` for
       // 3-button messages and `interactive.list_reply` for list messages.
@@ -1170,6 +1314,14 @@ async function parseMessageContent(
         ...empty,
         contentText: label || payload,
         interactiveReplyId: payload || label,
+      }
+    }
+
+    case 'order': {
+      const parsed = parseInboundWhatsAppOrder(message.order)
+      return {
+        ...empty,
+        contentText: parsed?.summaryText ?? '[WhatsApp Order]',
       }
     }
 
@@ -1364,25 +1516,17 @@ async function findOrCreateConversation(
   accountId: string,
   configOwnerUserId: string,
   contactId: string,
+  whatsappConfigId: string,
 ) {
-  // Look for an existing conversation in this account, oldest-first.
-  //
-  // We deliberately do NOT use `.single()` here. `.single()` errors on
-  // *both* 0 rows and ≥2 rows, and the old code treated any error as
-  // "none found" and inserted a new row. So once two conversations
-  // existed for a contact (from a race — Meta retries a delivery, or a
-  // batch fans out to concurrent runs), every subsequent inbound
-  // message errored on the lookup and created yet another conversation,
-  // snowballing into a wall of duplicate chats (issue #363).
-  //
-  // Ordering oldest-first and taking one row makes the lookup resolve to
-  // the same canonical survivor the dedup migration (036) keeps, so any
-  // pre-existing duplicates converge instead of compounding.
+  // Look for an existing conversation scoped to (account, contact,
+  // whatsapp_config), oldest-first. Each WhatsApp number gets its own
+  // separate thread for the same contact (migration 064).
   const { data: existingRows, error: findError } = await supabaseAdmin()
     .from('conversations')
     .select('*')
     .eq('account_id', accountId)
     .eq('contact_id', contactId)
+    .eq('whatsapp_config_id', whatsappConfigId)
     .order('created_at', { ascending: true })
     .limit(1)
 
@@ -1403,6 +1547,7 @@ async function findOrCreateConversation(
       account_id: accountId,
       user_id: configOwnerUserId,
       contact_id: contactId,
+      whatsapp_config_id: whatsappConfigId,
     })
     .select()
     .single()
@@ -1410,7 +1555,7 @@ async function findOrCreateConversation(
   if (createError) {
     // Lost a race: a concurrent inbound delivery created the
     // conversation between our lookup and insert, and the unique index
-    // (migration 036) rejected the duplicate. Re-resolve the winning
+    // (migration 064) rejected the duplicate. Re-resolve the winning
     // row instead of dropping the message — mirrors findOrCreateContact.
     if (isUniqueViolation(createError)) {
       const { data: raced } = await supabaseAdmin()
@@ -1418,6 +1563,7 @@ async function findOrCreateConversation(
         .select('*')
         .eq('account_id', accountId)
         .eq('contact_id', contactId)
+        .eq('whatsapp_config_id', whatsappConfigId)
         .order('created_at', { ascending: true })
         .limit(1)
       if (raced && raced.length > 0) {
