@@ -1,0 +1,3 @@
+{
+  "install": "sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ffmpeg imagemagick sox libsox-fmt-all fonts-noto-core fonts-dejavu-core fonts-liberation pkg-config libass9 libsndfile1 libgl1 libglib2.0-0 && pip3 install --no-input --quiet moviepy opencv-python-headless pillow numpy faster-whisper yt-dlp pydub scenedetect pysrt edge-tts librosa soundfile"
+}
