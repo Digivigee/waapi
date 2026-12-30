@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { toast } from 'sonner';
+import { getSiteUrl } from '@/lib/site-url';
 import {
   Plus,
   Search,
@@ -132,8 +133,7 @@ export function WhatsAppConfig() {
   const [deleting, setDeleting] = useState(false);
 
   const webhookUrl = useMemo(() => {
-    if (typeof window === 'undefined') return '';
-    return `${window.location.origin}/api/whatsapp/webhook`;
+    return `${getSiteUrl()}/api/whatsapp/webhook`;
   }, []);
 
   useEffect(() => {

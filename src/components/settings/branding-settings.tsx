@@ -99,7 +99,7 @@ export function BrandingSettings() {
               <Input
                 value={form.brand_name}
                 onChange={(e) => setForm((f) => ({ ...f, brand_name: e.target.value }))}
-                placeholder="RAASUITE API"
+                placeholder="Digivigee API"
                 disabled={!canEdit}
               />
             </div>
@@ -180,7 +180,7 @@ export function BrandingSettings() {
               disabled={!canEdit}
               className="h-4 w-4 accent-primary"
             />
-            Hide &ldquo;Powered by RAASUITE API&rdquo; footer badge
+            Hide &ldquo;Powered by Digivigee API&rdquo; footer badge
           </label>
 
           {canEdit ? (

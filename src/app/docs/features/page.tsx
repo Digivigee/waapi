@@ -14,7 +14,7 @@ import {
 export const metadata: Metadata = {
   title: "Platform Features Guide",
   description:
-    "Learn how to use RAASUITE API: Shared Inbox, 24-hour customer care window, Broadcasts, Kanban Pipelines, Visual Flows, and AI Reply Assistant.",
+    "Learn how to use Digivigee API: Shared Inbox, 24-hour customer care window, Broadcasts, Kanban Pipelines, Visual Flows, and AI Reply Assistant.",
 };
 
 const MODULES = [
@@ -32,7 +32,7 @@ const MODULES = [
     icon: Shield,
     points: [
       "Meta allows free-form replies only within 24 hours of a customer's last inbound message.",
-      "RAASUITE API automatically tracks the remaining window and prompts you to send an approved Meta Template once it expires.",
+      "Digivigee API automatically tracks the remaining window and prompts you to send an approved Meta Template once it expires.",
     ],
   },
   {
@@ -80,7 +80,7 @@ export default function FeaturesGuidePage() {
           Platform Features Guide
         </h1>
         <p className="text-sm text-zinc-400">
-          How your sales, support, and marketing teams use RAASUITE API every day.
+          How your sales, support, and marketing teams use Digivigee API every day.
         </p>
       </header>
 

@@ -143,7 +143,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const totalUnread = useTotalUnread();
   const unreadNotifications = useUnreadNotifications();
   const customLogoUrl = mode === "dark" ? (branding.logoDarkUrl || branding.logoLightUrl) : (branding.logoLightUrl || branding.logoDarkUrl);
-  const hasCustomBrand = Boolean(customLogoUrl || (branding.brandName && branding.brandName !== "RAASUITE API"));
+  const hasCustomBrand = Boolean(customLogoUrl || (branding.brandName && branding.brandName !== "Digivigee API"));
   // Only surface the account-name strip when it actually carries
   // information. A solo user's personal account is named after them
   // (the 017 signup trigger seeds it from `full_name`), so showing it
@@ -221,7 +221,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                   className="h-7 max-w-[140px] object-contain"
                 />
               )}
-              {(!customLogoUrl || branding.brandName !== "RAASUITE API") && (
+              {(!customLogoUrl || branding.brandName !== "Digivigee API") && (
                 <span className="truncate text-sm font-bold text-foreground">
                   {branding.brandName}
                 </span>

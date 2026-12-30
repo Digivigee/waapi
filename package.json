@@ -2,10 +2,10 @@
   "name": "raas-api",
   "version": "1.0.0",
   "private": true,
-  "description": "RAASUITE API — WhatsApp Business API Platform by DIGIVIGEE. Smart Messaging. Seamless Automation.",
+  "description": "Digivigee API — WhatsApp Business API Platform. Smart Messaging. Seamless Automation.",
   "license": "MIT",
   "author": "DIGIVIGEE",
-  "homepage": "https://waba.digivigee.com",
+  "homepage": "https://api.digivigee.com",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Digivigee/waapi.git"

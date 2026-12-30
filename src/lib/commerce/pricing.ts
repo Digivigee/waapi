@@ -333,7 +333,7 @@ export function renderPrintableInvoiceHtml(data: PrintableInvoiceData): string {
   <div class="sheet">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #10b981;padding-bottom:18px;">
       <div>
-        <div style="font-size:22px;font-weight:800;letter-spacing:0.5px;color:#065f46;">${escapeHtml(data.business_name || 'RAASUITE API')}</div>
+        <div style="font-size:22px;font-weight:800;letter-spacing:0.5px;color:#065f46;">${escapeHtml(data.business_name || 'Digivigee API')}</div>
         ${data.business_address ? `<div style="font-size:12px;color:#4b5563;margin-top:4px;white-space:pre-line;">${escapeHtml(data.business_address)}</div>` : ''}
         ${data.gstin_business ? `<div style="font-size:12px;color:#374151;margin-top:6px;"><strong>GSTIN:</strong> ${escapeHtml(data.gstin_business)}</div>` : ''}
       </div>

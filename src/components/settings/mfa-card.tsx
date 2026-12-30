@@ -52,7 +52,7 @@ export function MfaCard() {
       const supabase = createClient();
       const { data, error } = await supabase.auth.mfa.enroll({
         factorType: 'totp',
-        friendlyName: 'RAASUITE API Authenticator',
+        friendlyName: 'Digivigee API Authenticator',
       });
       if (error || !data) {
         toast.error(error?.message || 'Failed to start 2FA setup');

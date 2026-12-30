@@ -193,7 +193,7 @@ export function DocsShell({ children }: { children: React.ReactNode }) {
             <a href="https://digivigee.com" target="_blank" rel="noreferrer" className="text-zinc-300 hover:underline font-medium">
               DIGIVIGEE
             </a>
-            . All rights reserved. · RAASUITE API — WhatsApp Business API Platform · Smart Messaging. Seamless Automation.
+            . All rights reserved. · Digivigee API — WhatsApp Business API Platform · Smart Messaging. Seamless Automation.
           </p>
           <div className="flex items-center gap-5">
             <Link href="/" className="hover:text-zinc-300">

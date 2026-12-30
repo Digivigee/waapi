@@ -20,7 +20,7 @@ export default function AccountSuspendedPage() {
             Workspace Suspended
           </h1>
           <p className="text-sm text-slate-400">
-            This RAASUITE API workspace has been paused by the administrator.
+            This Digivigee API workspace has been paused by the administrator.
           </p>
         </div>
 
@@ -34,7 +34,7 @@ export default function AccountSuspendedPage() {
 
         <div className="space-y-3 pt-2">
           <p className="text-xs text-slate-400 font-medium">
-            To reactivate your WhatsApp CRM, contact RAASUITE API Support:
+            To reactivate your WhatsApp CRM, contact Digivigee API Support:
           </p>
           <div className="flex flex-col gap-2 text-xs">
             <a

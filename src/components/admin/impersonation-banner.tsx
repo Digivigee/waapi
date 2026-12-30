@@ -39,7 +39,7 @@ export function ImpersonationBanner() {
       <div className="flex items-center gap-2">
         <ShieldAlert className="h-4 w-4 shrink-0 text-slate-950" />
         <span>
-          <strong>SUPER ADMIN MODE:</strong> You are currently viewing this workspace as a RAASUITE API Administrator.
+          <strong>SUPER ADMIN MODE:</strong> You are currently viewing this workspace as a Digivigee API Administrator.
         </span>
       </div>
       <button

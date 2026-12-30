@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/card";
 import { CheckCircle, ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
+import { buildSiteUrl } from "@/lib/site-url";
 
 export default function ForgotPasswordPage() {
   const t = useTranslations("ForgotPasswordPage");
@@ -36,7 +37,7 @@ export default function ForgotPasswordPage() {
     // URL Configuration → Redirect URLs, or it silently falls back to
     // its Site URL; see docs/auth-emails.md.
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/reset-password")}`,
+      redirectTo: buildSiteUrl(`/auth/callback?next=${encodeURIComponent("/reset-password")}`),
     });
 
     if (error) {
@@ -138,7 +139,7 @@ export default function ForgotPasswordPage() {
         </CardContent>
       </Card>
       <p className="mt-6 text-center text-xs text-muted-foreground">
-        © {new Date().getFullYear()} RAASUITE API. All rights reserved.
+        © {new Date().getFullYear()} Digivigee API. All rights reserved.
       </p>
     </div>
   );

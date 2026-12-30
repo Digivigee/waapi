@@ -93,7 +93,7 @@ export function InvoicesPanel({ prefill, onPrefillConsumed }: InvoicesPanelProps
   const [orderId, setOrderId] = useState<string | null>(null);
   const [contactId, setContactId] = useState<string | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
-  const [businessName, setBusinessName] = useState("RAASUITE API");
+  const [businessName, setBusinessName] = useState("Digivigee API");
   const [businessAddress, setBusinessAddress] = useState("");
   const [gstinBusiness, setGstinBusiness] = useState("");
   const [gstinCustomer, setGstinCustomer] = useState("");

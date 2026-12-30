@@ -20,6 +20,7 @@
 import { NextResponse } from "next/server";
 
 import { requireRole, toErrorResponse } from "@/lib/auth/account";
+import { getSiteUrl } from "@/lib/site-url";
 import { assertCanAddAgent } from "@/lib/subscription/guard";
 import {
   clampExpiryDays,
@@ -95,47 +96,9 @@ function isHostAllowed(
   return allowList.includes(hostname.toLowerCase());
 }
 
-function getBaseUrl(request: Request): string {
-  const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (explicit) return explicit.replace(/\/+$/, "");
-
-  const allowList = parseAllowedHosts();
-  const forwardedHost = request.headers
-    .get("x-forwarded-host")
-    ?.split(",")[0]
-    ?.trim();
-  const forwardedProto = request.headers
-    .get("x-forwarded-proto")
-    ?.split(",")[0]
-    ?.trim();
-  if (forwardedHost && isHostAllowed(forwardedHost, allowList)) {
-    return `${forwardedProto || "https"}://${forwardedHost}`;
-  }
-
-  const host = request.headers.get("host")?.trim();
-  if (host && isHostAllowed(host, allowList)) {
-    // The protocol on `request.url` is whatever the framework saw —
-    // reliable for bare deployments where no proxy is rewriting it.
-    const reqProto = new URL(request.url).protocol.replace(":", "");
-    return `${reqProto}://${host}`;
-  }
-
-  // We fall through here when EITHER no Host header was present at
-  // all (essentially impossible from a real browser) OR an
-  // ALLOWED_INVITE_HOSTS list was set and neither candidate matched
-  // it. The warning is the operator's signal that someone is
-  // probing the API with a spoofed Host header.
-  if (allowList && (forwardedHost || host)) {
-    console.warn(
-      "[POST /api/account/invitations] rejected non-allow-listed host:",
-      { forwardedHost, host, allowList },
-    );
-  } else {
-    console.warn(
-      "[POST /api/account/invitations] could not derive base URL from request; falling back to marketing domain",
-    );
-  }
-  return process.env.NEXT_PUBLIC_SITE_URL || "https://waba.digivigee.com";
+function getBaseUrl(_request: Request): string {
+  void _request;
+  return getSiteUrl();
 }
 
 const MAX_LABEL_LEN = 80;

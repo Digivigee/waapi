@@ -76,7 +76,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
               >
                 DIGIVIGEE
               </a>
-              . All rights reserved. · {branding.brandName || "RAASUITE API"} — WhatsApp Business API Platform · Smart Messaging. Seamless Automation.
+              . All rights reserved. · {branding.brandName || "Digivigee API"} — WhatsApp Business API Platform · Smart Messaging. Seamless Automation.
             </footer>
           )}
         </main>

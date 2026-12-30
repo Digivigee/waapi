@@ -7,7 +7,7 @@ export const OFFICIAL_LOGO_URL =
 
 export interface LogoProps {
   /**
-   * "full" / "image" renders the official horizontal RAASUITE API / DIGIVIGEE logo.
+   * "full" / "image" renders the official horizontal Digivigee API / DIGIVIGEE logo.
    * "symbol" renders a compact square emblem frame around the logo.
    */
   variant?: "full" | "image" | "symbol";
@@ -66,7 +66,7 @@ export function Logo({
       >
         <Image
           src={OFFICIAL_LOGO_URL}
-          alt="RAASUITE API by DIGIVIGEE"
+          alt="Digivigee API"
           width={config.icon}
           height={config.icon}
           priority={priority}
@@ -77,7 +77,7 @@ export function Logo({
       <span className={cn("inline-flex items-center select-none", surfaceClass)}>
         <Image
           src={OFFICIAL_LOGO_URL}
-          alt="RAASUITE API by DIGIVIGEE"
+          alt="Digivigee API"
           width={config.bannerWidth}
           height={config.bannerHeight}
           priority={priority}

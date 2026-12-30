@@ -12,7 +12,7 @@ export interface TenantBranding {
 }
 
 const DEFAULT_BRANDING: TenantBranding = {
-  brandName: 'RAASUITE API',
+  brandName: 'Digivigee API',
   logoLightUrl: null,
   logoDarkUrl: null,
   primaryColor: null,
@@ -47,7 +47,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
           brandName:
             typeof b.brand_name === 'string' && b.brand_name.trim()
               ? b.brand_name.trim()
-              : 'RAASUITE API',
+              : 'Digivigee API',
           logoLightUrl: (b.logo_light_url as string | null) ?? null,
           logoDarkUrl: (b.logo_dark_url as string | null) ?? null,
           primaryColor,

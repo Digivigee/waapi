@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
       timeStyle: "short",
     });
 
-    const testText = `👋 Hello from RAASUITE API (by DIGIVIGEE)!\n\nYour WhatsApp Cloud API BYOW connection is active and working properly.\n\nTime: ${timestamp}\nStatus: Verified ✅`;
+    const testText = `👋 Hello from Digivigee API!\n\nYour WhatsApp Cloud API BYOW connection is active and working properly.\n\nTime: ${timestamp}\nStatus: Verified ✅`;
 
     try {
       const result = await sendTextMessage({

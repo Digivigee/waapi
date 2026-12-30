@@ -61,7 +61,7 @@
 }
 
 /* ============================================================
- * RAASUITE API by DIGIVIGEE — Official Brand Design System
+ * Digivigee API — Official Brand Design System
  *   Primary Navy:    #002667
  *   Dark Navy:       #001A45
  *   WhatsApp Green:  #06D002 (pair with #001A45 text on solid fills)
@@ -105,7 +105,7 @@ html[data-mode="dark"] {
   --brand-green: #06D002;
   --brand-navy: #002667;
   --brand-dark: #001A45;
-  /* Default RAASUITE brand primary in dark mode (green accent for high contrast, overridden by tenant --brand-primary if set) */
+  /* Default Digivigee brand primary in dark mode (green accent for high contrast, overridden by tenant --brand-primary if set) */
   --primary: var(--brand-primary, #06D002);
   --primary-foreground: #001A45;
   --primary-hover: #0CE608;

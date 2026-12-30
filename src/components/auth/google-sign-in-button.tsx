@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
+import { getSiteUrl } from "@/lib/site-url";
 
 interface GoogleSignInButtonProps {
   inviteToken?: string | null;
@@ -27,22 +28,28 @@ export function GoogleSignInButton({
       const next = inviteToken
         ? `/join/${encodeURIComponent(inviteToken)}`
         : "/dashboard";
-      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
+      const origin =
+        typeof window !== "undefined" ? window.location.origin : getSiteUrl();
+      const redirectTo = `${origin}/auth/callback?next=${encodeURIComponent(next)}`;
 
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
           redirectTo,
           queryParams: {
-            access_type: "offline",
-            prompt: "consent",
+            prompt: "select_account",
           },
         },
       });
 
       if (error) {
         setLoading(false);
-        onError?.(error.message);
+        const msg = /provider is not enabled|unsupported provider/i.test(
+          error.message,
+        )
+          ? "Google Sign-In is not enabled yet in Supabase Auth (Authentication → Providers → Google)."
+          : error.message;
+        onError?.(msg);
       }
     } catch (err: unknown) {
       setLoading(false);

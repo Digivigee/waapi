@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     }
 
     const currency = (body?.currency ?? 'INR').toUpperCase();
-    const description = body?.description?.trim() || 'RAASUITE API Order Payment';
+    const description = body?.description?.trim() || 'Digivigee API Order Payment';
     const authHeader = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`;
 
     const res = await fetch('https://api.razorpay.com/v1/payment_links', {

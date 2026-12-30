@@ -40,7 +40,7 @@ export async function POST(request: Request) {
 
     const planName = typeof body.plan_name === 'string' && body.plan_name.trim()
       ? body.plan_name.trim()
-      : 'RAASUITE API Subscription';
+      : 'Digivigee API Subscription';
     const subtotal = Number(body.subtotal ?? 0);
     if (!Number.isFinite(subtotal) || subtotal <= 0) {
       return NextResponse.json({ error: 'A positive subtotal is required' }, { status: 400 });

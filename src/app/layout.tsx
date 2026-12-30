@@ -47,21 +47,21 @@ export async function generateMetadata(): Promise<Metadata> {
     ...baseMetadata,
     description,
     openGraph: {
-      title: "RAASUITE API — WhatsApp Business API Platform by DIGIVIGEE",
+      title: "Digivigee API — WhatsApp Business API Platform",
       description,
-      siteName: "RAASUITE API",
-      url: "https://waba.digivigee.com",
+      siteName: "Digivigee API",
+      url: "https://api.digivigee.com",
       type: "website",
       images: [
         {
           url: LOGO_OG_URL,
-          alt: "RAASUITE API by DIGIVIGEE",
+          alt: "Digivigee API",
         },
       ],
     },
     twitter: {
       card: "summary_large_image",
-      title: "RAASUITE API — WhatsApp Business API Platform by DIGIVIGEE",
+      title: "Digivigee API — WhatsApp Business API Platform",
       description,
       images: [LOGO_OG_URL],
     },
@@ -69,10 +69,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const baseMetadata: Metadata = {
-  metadataBase: new URL("https://waba.digivigee.com"),
+  metadataBase: new URL("https://api.digivigee.com"),
   title: {
-    default: "RAASUITE API — WhatsApp Business API Platform by DIGIVIGEE",
-    template: "%s — RAASUITE API",
+    default: "Digivigee API — WhatsApp Business API Platform",
+    template: "%s — Digivigee API",
   },
   description:
     "Smart Messaging. Seamless Automation. Enterprise WhatsApp Business API Platform by DIGIVIGEE.",

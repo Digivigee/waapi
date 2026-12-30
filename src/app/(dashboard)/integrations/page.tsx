@@ -15,6 +15,7 @@ import {
   Star,
 } from "lucide-react";
 import { toast } from "sonner";
+import { getSiteUrl } from "@/lib/site-url";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -66,7 +67,7 @@ const PROVIDERS: ProviderSpec[] = [
     desc: "Send one-click Google Review links after order delivery or conversation resolution.",
     icon: Star,
     configFields: [
-      { key: "business_name", label: "Business Name", placeholder: "RAASUITE API Store" },
+      { key: "business_name", label: "Business Name", placeholder: "Digivigee API Store" },
       { key: "review_url", label: "Google Review Link", placeholder: "https://g.page/r/..." },
     ],
     credentialFields: [],
@@ -157,7 +158,7 @@ export default function IntegrationsPage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (typeof window !== "undefined") setOrigin(window.location.origin);
+    setOrigin(getSiteUrl());
   }, []);
 
   const loadAll = useCallback(async () => {

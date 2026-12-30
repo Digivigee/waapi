@@ -16,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { getSiteUrl } from "@/lib/site-url";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -81,9 +82,7 @@ export default function WidgetsPage() {
   const [qrPngUrl, setQrPngUrl] = useState("");
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      setOrigin(window.location.origin);
-    }
+    setOrigin(getSiteUrl());
   }, []);
 
   const loadAll = useCallback(async () => {
@@ -201,7 +200,7 @@ export default function WidgetsPage() {
     setQrWidget(w);
     setQrSvg("");
     setQrPngUrl("");
-    const shortUrl = `${origin || window.location.origin}/w/${w.slug}`;
+    const shortUrl = `${origin || getSiteUrl()}/w/${w.slug}`;
     try {
       const [svg, png] = await Promise.all([
         QRCode.toString(shortUrl, {

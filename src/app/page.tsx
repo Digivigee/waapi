@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "RAASUITE API — WhatsApp Business API Platform by DIGIVIGEE",
+  title: "Digivigee API — WhatsApp Business API Platform",
   description:
     "Smart Messaging. Seamless Automation. Enterprise WhatsApp Business API Platform by DIGIVIGEE.",
   robots: {
@@ -112,7 +112,7 @@ export default function HomePage() {
           {/* Subtitle */}
           <p className="mx-auto max-w-2xl text-lg text-slate-300 sm:text-xl leading-relaxed">
             A shared inbox, contacts, pipelines, broadcasts and automations for WhatsApp.{" "}
-            <strong className="text-white">RAASUITE API</strong> — WhatsApp Business API Platform by{" "}
+            <strong className="text-white">Digivigee API</strong> — WhatsApp Business API Platform by{" "}
             <a href="https://digivigee.com" target="_blank" rel="noreferrer" className="text-[#7CFF79] hover:underline font-semibold">
               DIGIVIGEE
             </a>.
@@ -154,7 +154,7 @@ export default function HomePage() {
                   <div className="h-3 w-3 rounded-full bg-amber-500/80" />
                   <div className="h-3 w-3 rounded-full bg-[#06D002]/85" />
                 </div>
-                <span className="ml-2 font-mono text-blue-100/60">Inbox · RAASUITE API</span>
+                <span className="ml-2 font-mono text-blue-100/60">Inbox · Digivigee API</span>
               </div>
 
               {/* Chat Window Frame */}
@@ -398,7 +398,7 @@ export default function HomePage() {
           </div>
 
           <p className="mt-3 text-center text-[11px] text-blue-100/55">
-            RAASUITE API strictly complies with Google APIs Terms of Service and Meta WhatsApp Business Policies.
+            Digivigee API strictly complies with Google APIs Terms of Service and Meta WhatsApp Business Policies.
           </p>
         </div>
       </section>
@@ -435,7 +435,7 @@ export default function HomePage() {
               {/* Subtitle */}
               <p className="mx-auto max-w-2xl text-base text-blue-100/80 sm:text-lg">
                 Smart Messaging. Seamless Automation. Powered by{" "}
-                <strong className="text-white">RAASUITE API</strong> from{" "}
+                <strong className="text-white">Digivigee API</strong> from{" "}
                 <a href="https://digivigee.com" target="_blank" rel="noreferrer" className="text-[#7CFF79] hover:underline font-medium">
                   DIGIVIGEE
                 </a>.
@@ -486,7 +486,7 @@ export default function HomePage() {
           <div className="flex flex-col items-center md:items-start gap-2">
             <Logo size="md" forceMode="dark" />
             <p className="text-blue-100/80">
-              <strong className="text-white">RAASUITE API</strong> — WhatsApp Business API Platform · Smart Messaging. Seamless Automation.
+              <strong className="text-white">Digivigee API</strong> — WhatsApp Business API Platform · Smart Messaging. Seamless Automation.
             </p>
             <p>
               © {new Date().getFullYear()}{" "}
@@ -524,8 +524,8 @@ export default function HomePage() {
             <Link href="/signup" className="hover:text-white hover:underline">
               Create Account
             </Link>
-            <a href="https://waba.digivigee.com" className="hover:text-white hover:underline">
-              waba.digivigee.com
+            <a href="https://api.digivigee.com" className="hover:text-white hover:underline">
+              api.digivigee.com
             </a>
           </div>
         </div>

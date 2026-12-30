@@ -18,6 +18,7 @@ import {
 import { CheckCircle, UsersRound } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
+import { buildSiteUrl } from "@/lib/site-url";
 
 // `useSearchParams` opts the component out of static prerendering
 // unless wrapped in Suspense — same pattern as /login.
@@ -77,7 +78,7 @@ function SignupPageInner() {
     const next = inviteToken
       ? `/join/${encodeURIComponent(inviteToken)}`
       : "/dashboard";
-    const emailRedirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
+    const emailRedirectTo = buildSiteUrl(`/auth/callback?next=${encodeURIComponent(next)}`);
 
     const { data, error } = await supabase.auth.signUp({
       email,
@@ -282,7 +283,7 @@ function SignupPageInner() {
         </CardContent>
       </Card>
       <div className="mt-6 flex flex-col items-center gap-2 text-center text-xs text-muted-foreground">
-        <p>© {new Date().getFullYear()} RAASUITE API. All rights reserved.</p>
+        <p>© {new Date().getFullYear()} Digivigee API. All rights reserved.</p>
         <div className="flex items-center gap-3">
           <Link href="/privacy" className="hover:text-foreground hover:underline">
             Privacy Policy
