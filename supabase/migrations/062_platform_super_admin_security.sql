@@ -15,12 +15,11 @@ CREATE INDEX IF NOT EXISTS idx_profiles_is_super_admin
 TRUNCATE TABLE public.platform_super_admins;
 
 -- 3. Designate official platform super admins
--- Set is_super_admin = true for AmicGen admins and the master developer account
+-- Set is_super_admin = true for Digivigee platform admins
 UPDATE public.profiles
 SET is_super_admin = true
-WHERE email ILIKE 'amicgen%' 
-   OR email ILIKE '%@amicgen.com'
-   OR email = 'relikad643@dvdee.com';
+WHERE email ILIKE 'admin@digivigee.com'
+   OR email ILIKE '%@digivigee.com';
 
 -- Sync designated super admins into platform_super_admins
 INSERT INTO public.platform_super_admins (user_id)

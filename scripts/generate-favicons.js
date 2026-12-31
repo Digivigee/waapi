@@ -75,9 +75,9 @@ async function generateAll() {
 
   // Write site.webmanifest
   const manifest = {
-    name: "Wamic — AI WhatsApp CRM",
-    short_name: "Wamic",
-    description: "Enterprise WhatsApp CRM by AmicGen",
+    name: "Digivigee API",
+    short_name: "Digivigee",
+    description: "Smart Messaging. Seamless Automation. Enterprise WhatsApp Business API Platform by Digivigee.",
     icons: [
       {
         src: "/android-chrome-192x192.png",

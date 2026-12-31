@@ -1,9 +1,9 @@
-# Wamic CRM (wamic-crm)
+# Digivigee API
 
-> Enterprise AI-Powered WhatsApp CRM SaaS by AmicGen: Team Inbox, Broadcasts, AI Reply Assistant, Kanban Pipelines & Visual Automations.
+> Smart Messaging. Seamless Automation. Enterprise WhatsApp Business API Platform by Digivigee (`https://api.digivigee.com`).
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-violet.svg)](./LICENSE)
-[![CI](https://github.com/AmicGen/wamic-crm/actions/workflows/ci.yml/badge.svg)](https://github.com/AmicGen/wamic-crm/actions/workflows/ci.yml)
+[![CI](https://github.com/Digivigee/waapi/actions/workflows/ci.yml/badge.svg)](https://github.com/Digivigee/waapi/actions/workflows/ci.yml)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)](https://nextjs.org)
 [![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-3ecf8e?logo=supabase)](https://supabase.com)
 
