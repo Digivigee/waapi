@@ -69,6 +69,20 @@ export async function middleware(request: NextRequest) {
     return withRefreshedCookies(NextResponse.redirect(url))
   }
 
+  // Dedicated Super Admin portal: protect /super (except /super/login) and /admin
+  const isSuperRoute =
+    request.nextUrl.pathname === '/super' ||
+    request.nextUrl.pathname.startsWith('/super/')
+  const isSuperLogin = request.nextUrl.pathname === '/super/login'
+  const isAdminRoute = request.nextUrl.pathname.startsWith('/admin')
+
+  if (!user && ((isSuperRoute && !isSuperLogin) || isAdminRoute)) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/super/login'
+    url.search = ''
+    return withRefreshedCookies(NextResponse.redirect(url))
+  }
+
   // Protected pages - redirect to login if not authenticated
   // Every top-level route under src/app/(dashboard)/ belongs here —
   // middleware.test.ts reads that directory and fails on a missing one.
